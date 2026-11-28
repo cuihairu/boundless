@@ -1,7 +1,7 @@
 """Shared coverage-scope parsing: the BW-xx ticket scopes from todo.md.
 
 The coverage mappers (map-coverage, map-entry) both index a reference-side
-item by the ticket whose `源码` line names it. The scopes are parsed from
+item by the ticket whose `source` line names it. The scopes are parsed from
 todo.md itself, so a derived index always points at a heading that exists.
 """
 
@@ -45,7 +45,7 @@ def scope_dir(token):
 
 
 def parse_scopes(todo_path):
-    """{ticket: [source dir, ...]} from each heading's 源码 line."""
+    """{ticket: [source dir, ...]} from each heading's source line."""
     scopes = {}
     if not os.path.isfile(todo_path):
         return None

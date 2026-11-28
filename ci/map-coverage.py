@@ -17,7 +17,7 @@ The derivation is mechanical on all three sides:
     than silently unmapping), and unit-test targets derive from their base
     library's entry;
   * the ticket scope — parsed from todo.md itself: each BW-xx heading's
-    `源码` line names the source directories it covers, so a target's ticket
+    `source` line names the source directories it covers, so a target's ticket
     index always points at a heading that exists.
 
 Usage:

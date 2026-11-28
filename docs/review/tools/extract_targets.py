@@ -5,7 +5,7 @@ Every CMake target the original stack defines is one row: `target`, `type`,
 `dir` (the source directory, relative to programming/bigworld), the
 `CMakeLists.txt` that declares it, and the `enable_condition` — the IF
 predicates enclosing the declaration, so the ledger can say when the target
-is actually built. The manifest is the "构建清册" that BW-00-05-02..04 index.
+is actually built. The manifest is the "build inventory" that BW-00-05-02..04 index.
 
 Usage:
     extract_targets.py <reference_tree> > manifest.tsv

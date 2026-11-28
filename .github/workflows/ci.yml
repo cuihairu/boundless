@@ -208,6 +208,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
+      - name: Check no CJK comments
+        run: python3 scripts/ci/check_no_cjk_comments.py
+        shell: bash
+
       - name: Python
         uses: actions/setup-python@v6
         with:

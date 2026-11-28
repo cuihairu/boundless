@@ -8,8 +8,9 @@ reference's own lane/client-sdk), and runtime resources the servers need that
 neither the distribution nor this port carries. This mapper records each with
 its source (the reference path, or the loader that needs it) and, for every
 gap, the reason it blocks and the ticket that turns it on — the record the
-acceptance asks for ("对第三方 SDK、发行物中的独有内容和缺失资源单独记录来源
-与验证缺口").
+acceptance asks for ("separately record the source and the verification gaps
+of the unique content in third-party SDKs and release artifacts, and of the
+missing resources").
 
   * distribution — the reference's prebuilt runtime (game/bin/server/el7):
     server processes, tools, examples, unit tests, the bundled Python and the
@@ -37,10 +38,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from coverage_scope import parse_scopes, scope_dir  # noqa: E402
 
-DIST_TICKET = "BW-14"     # 仓库根 scripts/package-daily* 和发行物
-SDK_TICKET = "BW-21"      # 多引擎客户端 SDK
-SCRIPT_TICKET = "BW-03"   # CPython 嵌入和脚本 API (the bundled scripts tree)
-GAME_RES_TICKET = "BW-14"  # FantasyDemo 的游戏项目 res (server config, entity defs)
+DIST_TICKET = "BW-14"     # repo-root scripts/package-daily* and the release artifacts
+SDK_TICKET = "BW-21"      # multi-engine client SDK
+SCRIPT_TICKET = "BW-03"   # CPython embedding and the script API (the bundled scripts tree)
+GAME_RES_TICKET = "BW-14"  # FantasyDemo's game-project res (server config, entity defs)
 
 # The port-side gap rows are curated: the resource, the port-side probe (a path
 # that exists only when the resource is present), the loader that needs it, the

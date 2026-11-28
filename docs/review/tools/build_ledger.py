@@ -83,7 +83,8 @@ COVERAGE = {
                        "reviver process-watchdog logic not implemented"),
     "server/reviver/unit_test": ("partial", "BW-05", "crates/server-runtime tests (BW-01-04)",
                                  "reviver process-watchdog logic not implemented"),
-    # --- database layer: DBApp 实体读写、MySQL/XML、整理、快照和同步工具 (BW-09) --
+    # --- database layer: DBApp entity read/write, MySQL/XML, consolidation, snapshot
+#     and sync tools (BW-09) ----------------------------------------
     "server/dbapp_extensions/bwengine_mysql": (
         "gap", "BW-09", "", "MySQL engine binding not ported"),
     "server/dbapp_extensions/bwengine_xml": (

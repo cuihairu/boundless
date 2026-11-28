@@ -4,7 +4,7 @@
 Each row states an artifact/SDK/resource item, whether it is present in the
 reference tree (computed, not asserted), the evidence source that establishes
 its status, and - for a gap - the blocking reason. The acceptance is that every
-gap carries a 来源 (which evidence) and a 阻塞原因 (what blocks it).
+gap carries a source (which evidence) and a blocking reason (what blocks it).
 
 Usage: artifact_sdk_check.py BIGWORLD_ROOT OUTPUT_JSON
 """

@@ -106,9 +106,9 @@ TARGET_OVERRIDE = {
                    "为 rejected）"),
 }
 
-# Concrete gap source (来源 + 阻塞) for engine libs and server targets that
-# have no task yet. BW-00-05-02 requires every such row to carry a real index
-# entry, not the generic "unmapped" note. Keyed by dir.
+# Concrete gap source (source + blocking reason) for engine libs and server
+# targets that have no task yet. BW-00-05-02 requires every such row to carry a
+# real index entry, not the generic "unmapped" note. Keyed by dir.
 GAP_SOURCES = {
     "lib/build": "构建期辅助库，无独立运行时验收面",
     "lib/chunk": "空间块（chunk）加载；新版尚无对应 crate，空间数据面未启动",
