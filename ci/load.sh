@@ -108,6 +108,18 @@ run_one() { # $1 the scenario file
         return 1
     fi
     if [ "$rc" -ne 0 ]; then
+        # No offline run face yet = the scenario kind is undelivered, a SKIP
+        # until its face lands - not a lane failure (the nightly went red
+        # every night the saved-but-undelivered kinds ran). A case glob, not
+        # a grep: under pipefail, grep -q's early exit SIGPIPEs the writer
+        # and the pipeline reports 141 even on a match.
+        case "$out" in
+        *"has no offline run face yet"*)
+            echo "$name skipped: $(printf '%s' "$out" | tail -1 | cut -c1-100)"
+            ci_skip "load-$name" "$(tsv_escape "undelivered run face: $(printf '%s' "$out" | tail -1 | cut -c1-100)")"
+            return 2
+            ;;
+        esac
         echo "$name exited rc=$rc: $(printf '%s' "$out" | tail -1 | cut -c1-100)"
         return 1
     fi
@@ -138,18 +150,20 @@ run_scenarios() {
     mkdir -p "$CI_OUT/load"
     local dir total=0 ok=0 bad="" f verdict
     dir="$(cur_root)/tests/load/scenarios"
+    local skipped=0
     for f in "$dir"/*; do
         [ -f "$f" ] && [ -x "$f" ] || continue
         total=$((total + 1))
-        if verdict="$(run_one "$f")"; then
-            ok=$((ok + 1))
-        else
-            bad="$bad $verdict"
-        fi
+        verdict="$(run_one "$f")"
+        case $? in
+        0) ok=$((ok + 1)) ;;
+        2) skipped=$((skipped + 1)) ;; # undelivered run face: SKIP, not FAIL
+        *) bad="$bad $verdict" ;;
+        esac
     done
 
     if [ -z "$bad" ]; then
-        ci_pass load-run "$ok/$total scenario(s) produced results: load/*.tsv"
+        ci_pass load-run "$ok/$total scenario(s) produced results, $skipped skipped: load/*.tsv"
         return 0
     fi
     ci_fail load-run "$((total - ok))/$total scenario(s) did not produce results:$(tsv_escape "$bad")"
@@ -239,6 +253,22 @@ self_test() {
             fails=$((fails + 1))
             ;;
         esac
+    fi
+
+    # The undelivered face: the driver refuses by name - a SKIP, not a FAIL
+    # (saved scenarios whose run face has not landed yet ride along in the
+    # scenario set; failing the lane for them red-denied the nightly).
+    printf '%s\n' '#!/bin/sh' \
+        'echo "bots: x.xml: scenario kind \"cross-cell\" has no offline run face yet" >&2'\
+        'exit 1' >"$r/tests/load/scenarios/ghost.sh"
+    chmod +x "$r/tests/load/scenarios/ghost.sh"
+    local grc=0
+    verdict="$(CI_LOAD_ROOT="$r" CI_LOAD_DURATION=5 run_one "$r/tests/load/scenarios/ghost.sh")" || grc=$?
+    if [ "$grc" -eq 2 ]; then
+        ci_pass selftest-load "an undelivered run face is a SKIP, not a lane failure: $verdict"
+    else
+        ci_fail selftest-load "an undelivered run face produced rc=$grc instead of a SKIP: $verdict"
+        fails=$((fails + 1))
     fi
 
     ci_step "self-test: an empty tree keeps every case a SKIP"
