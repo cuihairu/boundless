@@ -103,6 +103,12 @@ const referenceSidebar = [
     items: [
       { text: "Script and SDK API", link: "/reference/api" }
     ]
+  },
+  {
+    text: "Crates",
+    items: [
+      { text: "Engine crates component map", link: "/reference/components" }
+    ]
   }
 ];
 
