@@ -8,8 +8,11 @@
 #
 # The acceptance is "each target's smoke can install and launch". Install is
 # unpacking the archive into a clean prefix; launch is running the packaged
-# binary under a role and requiring exit 0 plus the startup line — the same
-# observable contract the runners lane records (BW-22-02-01). The lane
+# binary under a role and requiring the startup line — the same observable
+# contract the runners lane records (BW-22-02-01). The role loop runs until a
+# stop signal (BW-04/BW-02), so a clean long-running start is terminated by
+# `timeout` and surfaces as exit 124: that is the expected outcome as long as
+# the startup line was printed, and any other non-zero exit is a real failure.
 # packages the platform it runs on; the other two targets come from the
 # packaging workflow's matrix, whose legs report rather than gate until
 # BW-15 starts them (only Linux compiles today).
@@ -104,14 +107,18 @@ smoke_install() {
         printf 'the archive has no executable bin/%s' "$PKG"
         return 2
     }
-    out="$(timeout 30 "$installdir/bin/$PKG" "$role" 2>&1)"
+    # The role loop is long-running by design (it waits for a stop signal), so
+    # a live server is killed here after the readiness window. Exit 124 means
+    # "still running when the window closed" — the success case once the
+    # startup line is present; every other non-zero exit is a real crash.
+    out="$(timeout 10 "$installdir/bin/$PKG" "$role" 2>&1)"
     rc=$?
-    if [ "$rc" -ne 0 ]; then
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
         printf 'exit %s: %s' "$rc" "$out"
         return 3
     fi
     if ! printf '%s\n' "$out" | grep -q 'starting'; then
-        printf 'exit 0 but no startup line: %s' "$out"
+        printf 'exit %s but no startup line: %s' "$rc" "$out"
         return 4
     fi
     printf '%s' "$out"
@@ -188,10 +195,12 @@ self_test() {
     ci_step "self-test: a green stub round-trips stage, archive and smoke"
     r="$(mktemp -d "$REPO_ROOT/ci-out/package-selftest.XXXXXX")"
     stub="$r/$PKG"
+    # A long-running stub mirrors the real role loop: it prints the startup
+    # line and stays alive, so the smoke must accept its 124 as success.
     cat >"$stub" <<'STUB'
 #!/bin/sh
 echo "[baseapp] starting (boundless minimal entry)" >&2
-exit 0
+sleep 60
 STUB
     chmod +x "$stub"
     # The child gets a private manifest too: its stub-driven package rows are
