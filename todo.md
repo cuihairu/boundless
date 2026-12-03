@@ -1360,7 +1360,9 @@
   - 证据：代码在主干（0ea3eaf 2026-11-24 `crates/db/src/config.rs`+`crates/server-runtime/src/dbapp.rs`、96a3b35 隔离套件，均为 HEAD 祖先），本勾系 8c8dde8 重写 todo.md 丢勾后的回补；2026-11-27 活树逐名核对（判已交付不采信台账自述）。面：`StorageBackend::{Xml,MySql,PostgreSql}`+`from_config_name`（未知名→`DbError::UnknownBackend`→「Failed to create database of type: db2」，参照 dbapp.cpp:433-440 `DatabaseEngineCreator::createInstance` 失败臂）+`describe()`→`Database engine = %s`（dbapp.cpp:427 `DBENGINE_INFO_MSG`，本机参照树实测行号）；`PostgresConnection`（host/port/database/user/password，默认 localhost:5432/bigworld）→`to_conninfo()`；`DatabaseConfig::from_type_name("postgresql")`=`<db><type>` 启动选择（dbapp.cpp:425 `DBConfig::get().type()`）；`DbApp::{init,init_from_type_name,backend,engine_report,config}` 承载启动面。
   - 验收测试：`startup_reports_the_configured_backend`（dbapp.rs:56，断言 `backend()==PostgreSql`、`engine_report()=="Database engine = postgresql"`、连接默认值逐项）+ `db_backend_isolation.rs` 4 例（三个引擎名各自启用互不牵连、未知名失败不影响他后端、memory 后端零库进程可读、postgres 驱动独立连接串失败进 `DbError::Storage`）。
   - 门禁（本席活树实测 2026-11-27）：db `--lib config` 19/19、server-runtime `--lib dbapp` 19/19、`db_backend_isolation` 4/4 全绿。登记：工作区有他席 db-postgres 在飞未提交改动（import_mysql+store.rs/删三测试），本勾仅 pathspec 提交 todo.md，不触他席 staged 内容。
-- [ ] **BW-09-06-02 映射实体 schema 与字段**。**验收** Unicode、二进制和嵌套类型可往返。
+- [x] **BW-09-06-02 映射实体 schema 与字段**。**验收** Unicode、二进制和嵌套类型可往返。
+  - 证据：面在主干（b3afdea `crates/db-postgres/src/store.rs` 字段映射 + `tests/round_trip.rs`，经 8c8dde8 并入、33757c7 断链面复核仍绿）。`unicode_binary_and_nested_values_round_trip`：跨 astral 平面/CJK/控制字节/引号文本、Blob `[0x00,0xff,0xfe,0x0a,0x0d,0x1a,0x80,0x00]` 与 `[0x00,0xc0]`、乱序字段嵌套 fixed dict 全部原样读回。
+  - 验收测试（2026-12-03 本席活树实测）：`cargo test -p db-postgres --test round_trip` = **6 passed; 0 failed**（含上例，1.00s）。
 - [ ] **BW-09-06-03 映射账号表和唯一约束**。**验收** 重复账号产生合同错误。
 - [ ] **BW-09-06-04 实现 DBID 分配**。**验收** 并发创建无重复且重启连续可用。
 - [ ] **BW-09-06-05 实现实体读写删查**。**验收** 共用存储契约用例通过。
