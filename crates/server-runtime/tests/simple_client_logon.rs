@@ -125,9 +125,8 @@ fn parse_bundle(datagram: &[u8], styles: &[(u8, Option<usize>)]) -> Vec<ParsedMe
         let body = match style {
             Some(size) => datagram[cursor..cursor + size].to_vec(),
             None => {
-                let len =
-                    u16::from_le_bytes(datagram[offset + 1..offset + 3].try_into().unwrap())
-                        as usize;
+                let len = u16::from_le_bytes(datagram[offset + 1..offset + 3].try_into().unwrap())
+                    as usize;
                 datagram[cursor..cursor + len].to_vec()
             }
         };
@@ -153,8 +152,8 @@ fn parse_plains(
         cursor += 1;
         match style_of(styles, id) {
             None => {
-                let len = u16::from_le_bytes(datagram[cursor..cursor + 2].try_into().unwrap())
-                    as usize;
+                let len =
+                    u16::from_le_bytes(datagram[cursor..cursor + 2].try_into().unwrap()) as usize;
                 cursor += 2;
                 messages.push(ParsedMessage {
                     id,
@@ -239,7 +238,9 @@ impl ServerConnectionHandler for RecordingHandler {
     }
 
     fn on_log_on_failure(&self, status: LogOnStatus, message: &str) {
-        self.failures.borrow_mut().push((status, message.to_string()));
+        self.failures
+            .borrow_mut()
+            .push((status, message.to_string()));
     }
 }
 
@@ -339,7 +340,10 @@ fn the_simple_client_logs_on_through_the_login_app() {
                 );
                 db_app_saw_logon = true;
                 db_app
-                    .send_to(&reply_frame(reply_id, &db_success_body(base_app_port)), peer)
+                    .send_to(
+                        &reply_frame(reply_id, &db_success_body(base_app_port)),
+                        peer,
+                    )
                     .expect("the DBApp answers");
             }
         }
@@ -350,8 +354,7 @@ fn the_simple_client_logs_on_through_the_login_app() {
             for message in parse_bundle(&buffer[..size], base_app_styles()) {
                 match message.id {
                     0 => {
-                        let reply_id =
-                            message.reply_id.expect("baseAppLogin is a request");
+                        let reply_id = message.reply_id.expect("baseAppLogin is a request");
                         let mut body = BinaryStream::from_slice(&message.body);
                         let key = body.read_u32().expect("the login key");
                         let attempt = body.read_u8().expect("the attempt number");
@@ -377,7 +380,12 @@ fn the_simple_client_logs_on_through_the_login_app() {
     );
 
     // The login won, and every leg saw its part of it.
-    assert_eq!(conn.status(), LogOnStatus::LoggedOn, "{}", conn.server_msg());
+    assert_eq!(
+        conn.status(),
+        LogOnStatus::LoggedOn,
+        "{}",
+        conn.server_msg()
+    );
     assert!(conn.is_online(), "the BaseApp accepted the login");
     assert_eq!(conn.session_key(), FRESH_KEY);
     let record = conn.reply_record();
@@ -423,4 +431,87 @@ fn the_simple_client_logs_on_through_the_login_app() {
     assert!(disconnect_seen, "disconnectClient reaches the proxy");
     assert!(!conn.is_online(), "the disconnect ends the session");
     assert_eq!(*handler.logged_off.borrow(), 1);
+}
+
+/// A DBApp that receives the forward but never answers does not hang the
+/// attempt: the forward's own request timeout (`DEFAULT_REQUEST_TIMEOUT`,
+/// five seconds) fires `DatabaseReplyHandler::handleException`, and the
+/// client gets the DBApp-overload rejection with the standard text -- never
+/// the silent exhaustion of a pending-forever handler.
+#[test]
+fn a_silent_dbapp_still_drains_to_a_rejection() {
+    let server_dispatcher = Rc::new(EventDispatcher::new());
+
+    // The DBApp stand-in binds and stays silent; nothing reads its socket.
+    let _db_app = UdpSocket::bind("127.0.0.1:0").expect("the DBApp stand-in binds");
+
+    let mut faces_config = LoginFacesConfig::new();
+    faces_config.gate.allow_login = true;
+    let config = LoginAppConfig {
+        external_port: 0,
+        external_interface: "127.0.0.1".to_string(),
+        allow_probe: false,
+        log_probes: false,
+        should_offset_external_port_by_uid: false,
+    };
+    let login = open(&config, faces_config, Rc::clone(&server_dispatcher));
+    let login_port = ntohs(login.interface().address().port);
+    login.notify_db_app_alpha(&Address::new(LOOPBACK_IP, htons(1)));
+
+    // The client budget outlasts the DBApp request's five-second timeout,
+    // the way the production policy (8s) does: the rejection must win the
+    // race against the client's own exhaustion.
+    let conn = ServerConnection::with_policy(LoginAttemptPolicy {
+        num_requests: 2,
+        timeout_interval: 9.0,
+        retry_interval: 0.5,
+    });
+    let handler = Rc::new(RecordingHandler::default());
+    conn.set_handler(Rc::clone(&handler) as Rc<dyn ServerConnectionHandler>);
+    assert_eq!(
+        conn.log_on_to(
+            "127.0.0.1",
+            USERNAME,
+            PASSWORD,
+            login_port,
+            ConnectionTransport::Udp
+        ),
+        LogOnStatus::NotSet,
+        "the login attempt starts"
+    );
+
+    let client_dispatcher = conn.dispatcher();
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !conn.is_done() && Instant::now() < deadline {
+        server_dispatcher.poller().process_pending_events(0.002);
+        server_dispatcher.process_timers();
+        client_dispatcher.poller().process_pending_events(0.002);
+        client_dispatcher.process_timers();
+    }
+    assert!(
+        conn.is_done(),
+        "the drained rejection arrives inside the deadline (status {:?}, msg '{}')",
+        conn.status(),
+        conn.server_msg()
+    );
+    assert_eq!(
+        conn.status(),
+        LogOnStatus::LoginRejectedDbAppOverload,
+        "{}",
+        conn.server_msg()
+    );
+    assert_eq!(conn.server_msg(), "No reply from DBApp.");
+    let failures = handler.failures.borrow();
+    assert_eq!(
+        failures.as_slice(),
+        [(
+            LogOnStatus::LoginRejectedDbAppOverload,
+            "No reply from DBApp.".to_string()
+        )]
+    );
+    // The initial attempt plus the client's retry that lands while the
+    // forward is in flight -- the loginapp counts every login message.
+    assert_eq!(login.faces().num_login_attempts(), 2);
+    assert_eq!(login.faces().num_login_failures(), 1);
+    assert_eq!(login.users_count(), 0);
 }
