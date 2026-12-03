@@ -1369,7 +1369,9 @@
 - [x] **BW-09-06-04 实现 DBID 分配**。**验收** 并发创建无重复且重启连续可用。
   - 证据：面在主干（b3afdea/9fcb41c：`create_entity` 省略 id 列 + `RETURNING id` 用表自身 identity 序列，无水位/锁；`calibrate_dbid_allocation`（setval is_called=false）服务显式 id 导入后续接；参照 put_entity_task.cpp:60-98 insertNew / wrapper.hpp:75 LAST_INSERT_ID）。`tests/dbid.rs`：`concurrent_creations_never_repeat_an_id`（thread::spawn 并发 worker）、`allocation_continues_after_a_reconnect`（新连接续配 next==4，即重启连续）、`each_entity_table_allocates_its_own_ids`、`an_explicit_id_does_not_advance_the_sequence`。
   - 验收测试（2026-12-03 本席活树实测）：`cargo test -p db-postgres --test dbid` = **5 passed; 0 failed**（0.19s）。
-- [ ] **BW-09-06-05 实现实体读写删查**。**验收** 共用存储契约用例通过。
+- [x] **BW-09-06-05 实现实体读写删查**。**验收** 共用存储契约用例通过。
+  - 证据：面在主干（9fcb41c/f5fd218 `tests/storage_contract.rs` 跑仓内共用 EntityStorage 契约——与内存/XML 后端同一 case 集（crates/db/src/storage.rs），PostgreSQL 后端逐一通过；store 面 4d76e35 恢复 + 33757c7 断链漏斗复核仍绿）：create 配 fresh id 读回 / 显式 insert 重复保留原行 / update 改行+缺行 NotFound / delete 移除+重复 NotFound / checkout 单次授权+缺行拒 / 删行释放 logon 记录 / all_entities 按注册序 / 未注册类型各操作收敛 / 契约与 schema 工具对表一致。
+  - 验收测试（2026-12-03 本席活树实测）：`cargo test -p db-postgres --test storage_contract` = **10 passed; 0 failed**（0.51s）。
 - [ ] **BW-09-06-06 提交 PostgreSQL 事务**。**验收** 已提交的实体更新可从另一连接读回。
 - [ ] **BW-09-06-07 回滚 PostgreSQL 事务**。**验收** 写入中途返回错误时，实体和关联记录从独立连接读出旧值。
 - [ ] **BW-09-06-08 处理 PostgreSQL 并发写冲突**。**验收** 两个写入同一实体的请求按存储契约返回结果，重试后没有重复记录。
