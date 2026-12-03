@@ -3,3 +3,9 @@ ignoredBuiltDependencies:
   - keytar
 onlyBuiltDependencies:
   - esbuild
+# vsce 4.1.1 declares minimatch ^10.2.6 and no released vsce asks for 11 yet,
+# but both open minimatch alerts (globparts amplification, escape() output)
+# cover every 10.x line; the override lifts the transitive onto the patched
+# line (>= 11.0.8) until vsce declares it itself.
+overrides:
+  minimatch: ^11.0.8
