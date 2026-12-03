@@ -136,12 +136,20 @@ fn a_dropped_session_recovers_and_the_data_is_intact() {
             .execute("SELECT pg_terminate_backend($1)", &[&server_pid])
             .unwrap();
 
-        // The dead connection's next request fails.
-        let err =
-            EntityStorage::get_entity(&victim, &key(700)).expect_err("the dead connection fails");
-        assert!(!err.to_string().is_empty(), "{err}");
+        // The dead connection's next request re-establishes the session
+        // by itself (`MySql::realQuery`'s reconnect leg, wrapper.cpp:306-332):
+        // the committed row reads back unchanged.
+        let record = EntityStorage::get_entity(&victim, &key(700))
+            .expect("the request recovers by itself")
+            .expect("the committed row survived the drop");
+        assert_eq!(record.values, agent_values("cui", 30));
+        assert!(
+            !victim.connection_lost(),
+            "the fresh connection cleared the lost flag"
+        );
 
-        // The recovery: a plain reconnect on the stored string.
+        // The recovery also has a plain face: a manual reconnect on the
+        // stored string.
         victim.reconnect().expect("the reconnect works");
 
         // The new requests succeed, and the data the database kept is

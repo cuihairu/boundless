@@ -859,12 +859,12 @@ impl PostgresStorage {
         schema: &EntitySchema,
     ) -> Result<DatabaseId, DbError> {
         let row = self
-            .client
-            .borrow_mut()
-            .query_one(
-                calibrate_dbid_sql(schema).as_str(),
-                &[&schema.quoted_table()],
-            )
+            .run_with_reconnect(|client| {
+                client.query_one(
+                    calibrate_dbid_sql(schema).as_str(),
+                    &[&schema.quoted_table()],
+                )
+            })
             .map_err(map_db_error)?;
         Ok(row.get::<_, i64>(0))
     }
@@ -879,13 +879,13 @@ impl PostgresStorage {
         key: &EntityKey,
         should_auto_load: bool,
     ) -> Result<(), DbError> {
-        self.client
-            .borrow_mut()
-            .execute(
+        self.run_with_reconnect(|client| {
+            client.execute(
                 update_auto_load_sql().as_str(),
                 &[&should_auto_load, &key.db_id, &i32::from(key.type_id)],
             )
-            .map_err(map_db_error)?;
+        })
+        .map_err(map_db_error)?;
         Ok(())
     }
 
@@ -899,23 +899,17 @@ impl PostgresStorage {
     /// `reserve`/`addEntity` and drives `start` — the auto-load recovery
     /// seam.
     pub fn auto_load_entities(&mut self) -> Result<Vec<(EntityTypeId, DatabaseId)>, DbError> {
-        self.client
-            .borrow_mut()
-            .execute(clear_non_autoload_sql().as_str(), &[])
+        self.run_with_reconnect(|client| client.execute(clear_non_autoload_sql().as_str(), &[]))
             .map_err(map_db_error)?;
         let rows = self
-            .client
-            .borrow_mut()
-            .query(auto_load_list_sql().as_str(), &[])
+            .run_with_reconnect(|client| client.query(auto_load_list_sql().as_str(), &[]))
             .map_err(map_db_error)?;
         let mut list = Vec::with_capacity(rows.len());
         for row in &rows {
             list.push((row.get::<_, i64>(1) as EntityTypeId, row.get::<_, i64>(0)));
         }
         if !list.is_empty() {
-            self.client
-                .borrow_mut()
-                .execute(clear_holders_sql().as_str(), &[])
+            self.run_with_reconnect(|client| client.execute(clear_holders_sql().as_str(), &[]))
                 .map_err(map_db_error)?;
         }
         Ok(list)
@@ -925,9 +919,7 @@ impl PostgresStorage {
     /// part of a `sync_db` run; the fixed tables and the dry-run report
     /// join with the BW-09-07 items).
     pub fn create_entity_table(&self, schema: &EntitySchema) -> Result<(), DbError> {
-        self.client
-            .borrow_mut()
-            .execute(schema.create_table_ddl().as_str(), &[])
+        self.run_with_reconnect(|client| client.execute(schema.create_table_ddl().as_str(), &[]))
             .map_err(map_db_error)?;
         Ok(())
     }
@@ -939,9 +931,7 @@ impl PostgresStorage {
         let sql = put_entity_sql(schema);
         let (params, nested_texts) = put_entity_params(schema, record)?;
         let refs: Vec<&(dyn ToSql + Sync)> = params.iter().map(|p| p.as_ref()).collect();
-        self.client
-            .borrow_mut()
-            .execute(sql.as_str(), &refs)
+        self.run_with_reconnect(|client| client.execute(sql.as_str(), &refs))
             .map_err(map_db_error)?;
         drop(nested_texts);
         Ok(())
@@ -987,9 +977,9 @@ impl PostgresStorage {
             return Ok(None);
         }
         let row = self
-            .client
-            .borrow_mut()
-            .query_opt(get_entity_sql(schema).as_str(), &[&key.db_id])
+            .run_with_reconnect(|client| {
+                client.query_opt(get_entity_sql(schema).as_str(), &[&key.db_id])
+            })
             .map_err(map_db_error)?;
         let Some(row) = row else {
             return Ok(None);
@@ -1047,9 +1037,7 @@ impl EntityStorage for PostgresStorage {
             let sql = insert_explicit_entity_sql(&schema);
             let (params, nested_texts) = put_entity_params(&schema, &record)?;
             let refs: Vec<&(dyn ToSql + Sync)> = params.iter().map(|p| p.as_ref()).collect();
-            self.client
-                .borrow_mut()
-                .execute(sql.as_str(), &refs)
+            self.run_with_reconnect(|client| client.execute(sql.as_str(), &refs))
                 .map_err(map_write_error)?;
             drop(nested_texts);
             return Ok(key.db_id);
@@ -1062,9 +1050,7 @@ impl EntityStorage for PostgresStorage {
         let (params, nested_texts) = update_entity_params(&schema, &record)?;
         let refs: Vec<&(dyn ToSql + Sync)> = params.iter().map(|p| p.as_ref()).collect();
         let updated = self
-            .client
-            .borrow_mut()
-            .execute(sql.as_str(), &refs)
+            .run_with_reconnect(|client| client.execute(sql.as_str(), &refs))
             .map_err(map_db_error)?;
         drop(nested_texts);
         if updated == 0 {
@@ -1079,9 +1065,7 @@ impl EntityStorage for PostgresStorage {
         };
         let sql = delete_entity_sql(&schema);
         let deleted = self
-            .client
-            .borrow_mut()
-            .execute(sql.as_str(), &[&key.db_id])
+            .run_with_reconnect(|client| client.execute(sql.as_str(), &[&key.db_id]))
             .map_err(map_db_error)?;
         if deleted == 0 {
             // `deleteWithID` fails without touching the log-on record
@@ -1090,24 +1074,24 @@ impl EntityStorage for PostgresStorage {
         }
         // On success the log-on record goes with the row
         // (del_entity_task.cpp:76).
-        self.client
-            .borrow_mut()
-            .execute(
+        self.run_with_reconnect(|client| {
+            client.execute(
                 remove_logon_sql().as_str(),
                 &[&key.db_id, &i32::from(key.type_id)],
             )
-            .map_err(map_db_error)?;
+        })
+        .map_err(map_db_error)?;
         Ok(())
     }
 
     fn logon_of(&self, key: &EntityKey) -> Result<Option<BaseMailbox>, DbError> {
         let row = self
-            .client
-            .borrow_mut()
-            .query_opt(
-                get_logon_sql().as_str(),
-                &[&key.db_id, &i32::from(key.type_id)],
-            )
+            .run_with_reconnect(|client| {
+                client.query_opt(
+                    get_logon_sql().as_str(),
+                    &[&key.db_id, &i32::from(key.type_id)],
+                )
+            })
             .map_err(map_db_error)?;
         let Some(row) = row else {
             return Ok(None);
@@ -1132,9 +1116,7 @@ impl EntityStorage for PostgresStorage {
         };
         let exists_sql = row_exists_sql(&schema);
         let found = self
-            .client
-            .borrow_mut()
-            .query_opt(exists_sql.as_str(), &[&key.db_id])
+            .run_with_reconnect(|client| client.query_opt(exists_sql.as_str(), &[&key.db_id]))
             .map_err(map_db_error)?;
         if found.is_none() {
             return Err(DbError::NotFound);
@@ -1150,13 +1132,13 @@ impl EntityStorage for PostgresStorage {
     fn check_in(&mut self, key: &EntityKey) -> Result<(), DbError> {
         // removeLogOnRecord deletes unconditionally
         // (entity_type_mapping.cpp:533-535).
-        self.client
-            .borrow_mut()
-            .execute(
+        self.run_with_reconnect(|client| {
+            client.execute(
                 remove_logon_sql().as_str(),
                 &[&key.db_id, &i32::from(key.type_id)],
             )
-            .map_err(map_db_error)?;
+        })
+        .map_err(map_db_error)?;
         Ok(())
     }
 
@@ -1173,9 +1155,7 @@ impl EntityStorage for PostgresStorage {
         for (type_id, schema) in &entries {
             let sql = select_all_entity_sql(schema);
             let rows = self
-                .client
-                .borrow_mut()
-                .query(sql.as_str(), &[])
+                .run_with_reconnect(|client| client.query(sql.as_str(), &[]))
                 .map_err(map_db_error)?;
             for row in &rows {
                 let key = EntityKey {
