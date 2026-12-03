@@ -103,6 +103,9 @@ server-runtime = { path = "crates/server-runtime" }
 # MeshNavigator (BW-10-06-01) is the first runtime consumer.
 waypoint = { path = "crates/waypoint" }
 client = { path = "crates/client" }  # replay_write round-trips through its reader (BW-07-05-02)
+# The client login machine (BW-14-02-01); the login acceptance drives it
+# against the real LoginApp external face.
+connection = { path = "crates/connection" }
 # The log ingestion protocol codecs (OPT-02-01-04): the mixed-version
 # rerun speaks the register/record envelopes to the reference EL7 logger.
 message_logger = { path = "crates/message_logger" }

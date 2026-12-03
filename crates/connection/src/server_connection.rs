@@ -268,6 +268,14 @@ impl ServerConnection {
         self.state.borrow_mut().digest = digest;
     }
 
+    /// `dispatcher()` (`server_connection.hpp:325`): the machine's own
+    /// dispatcher, for a host that drives the login in its own loop --
+    /// [`Self::log_on_to`] to start, this dispatcher pumped until
+    /// [`Self::is_done`].
+    pub fn dispatcher(&self) -> Rc<EventDispatcher> {
+        Rc::clone(&self.dispatcher)
+    }
+
     /// `logOnBegin` (`server_connection.cpp:351-412`): start the login.
     /// Returns `NOT_SET` when the attempts are now running -- drive the
     /// dispatcher and watch [`ServerConnection::status`] -- or the
