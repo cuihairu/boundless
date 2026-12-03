@@ -459,6 +459,7 @@ version = "0.1.0"
 dependencies = [
  "foundation",
  "mercury",
+ "platform",
 ]
 
 [[package]]

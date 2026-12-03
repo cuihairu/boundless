@@ -10,3 +10,4 @@ repository.workspace = true
 [dependencies]
 foundation = { workspace = true }
 mercury = { workspace = true }
+platform = { workspace = true }

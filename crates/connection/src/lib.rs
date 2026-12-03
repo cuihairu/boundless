@@ -20,6 +20,11 @@
 //! timeout each, a one-second retry interval, and a challenge resets the
 //! attempt budget (`login_handler.cpp:389`).
 //!
+//! The machine that assembles those pieces lives in
+//! [`server_connection`](server_connection): `logOnTo`, the attempt policy,
+//! the challenge resend and the BaseApp leg, over the client's own
+//! interface and request manager.
+
 //! This crate speaks to a server through [`mercury`]'s
 //! `NetworkInterface`/`UdpBundle`/`RequestManager` machinery alone, so the
 //! same bytes work in-process (against a loopback-bound interface) and
@@ -28,9 +33,12 @@
 //! `login_request.rs`); consolidating the two homes onto this crate is a
 //! later refactor, not part of the client stack.
 
+pub mod baseapp_ext_interface;
 pub mod client_server_protocol_version;
 pub mod connection_transport;
 pub mod log_on_params;
 pub mod log_on_status;
+pub mod login_challenge;
 pub mod login_interface;
 pub mod login_reply_record;
+pub mod server_connection;
