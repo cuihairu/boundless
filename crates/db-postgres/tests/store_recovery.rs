@@ -643,10 +643,9 @@ fn recovery_scenario(record: &mut Record) -> Option<()> {
         }
     }
     let _ = storage.rollback_transaction();
-    assert!(
-        storage.reconnect(),
-        "the manual reconnect after the terminal loss"
-    );
+    storage
+        .reconnect()
+        .expect("the manual reconnect after the terminal loss");
     assert!(!storage.connection_lost());
     let (attempts, _) = rerun_batches(&mut storage, BATCH_SIZE, false);
     assert_all_rows(&storage, "recovery_rerun");

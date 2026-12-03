@@ -18,7 +18,7 @@
 //! identity column: the reference has no DBID watermark table of its own,
 //! so the guarantee is the DBMS sequence's.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use db::{BaseMailbox, CheckOut, DbError, EntityKey, EntityRecord, EntityStorage};
@@ -49,15 +49,39 @@ fn error_message(error: &postgres::Error) -> String {
 }
 
 pub fn map_db_error(error: postgres::Error) -> DbError {
+    // The retryable lock conditions (`database_exception.cpp:35-40`:
+    // `ER_LOCK_DEADLOCK` and `ER_LOCK_WAIT_TIMEOUT`): PostgreSQL spells them
+    // 40P01 `deadlock_detected` and 55P03 `lock_not_available`.
+    let is_retryable_lock = error.code().is_some_and(|code| {
+        *code == SqlState::T_R_DEADLOCK_DETECTED || *code == SqlState::LOCK_NOT_AVAILABLE
+    });
+    if is_retryable_lock {
+        return DbError::Retry;
+    }
+    // The connection-level family — `DatabaseException::isLostConnection`
+    // (`database_exception.cpp:43-53`): a closed client or a bare I/O
+    // failure, neither of which carries a server error. The reconnect leg
+    // ([`PostgresStorage::run_with_reconnect`]) answers to this variant.
+    if error.is_closed() || error.as_db_error().is_none() {
+        return DbError::LostConnection;
+    }
     map_unique_violation(error, DbError::DuplicateAccount)
 }
 
 /// Maps the error of an entity write: an entity table's only unique
 /// constraint is its id, so a unique violation there is a duplicate
 /// DBID — the contract's `AlreadyExists`, not the accounts table's
-/// duplicate-name outcome.
+/// duplicate-name outcome. Every other failure keeps the backend
+/// classification (retryable lock, lost connection, plain storage).
 pub fn map_write_error(error: postgres::Error) -> DbError {
-    map_unique_violation(error, DbError::AlreadyExists)
+    if error
+        .code()
+        .is_some_and(|code| *code == SqlState::UNIQUE_VIOLATION)
+    {
+        DbError::AlreadyExists
+    } else {
+        map_db_error(error)
+    }
 }
 
 fn map_unique_violation(error: postgres::Error, duplicate: DbError) -> DbError {
@@ -555,7 +579,11 @@ pub struct PostgresStorage {
     /// Whether this connection is inside a transaction the reference
     /// would be holding as an open `MySqlTransaction`
     /// (`transaction.cpp:15-23` keeps `inTransaction` on the connection).
-    in_transaction: bool,
+    in_transaction: Cell<bool>,
+    /// Whether this connection was flagged as lost, the reference's
+    /// `sql_.hasLostConnection( true )` — set whenever a statement fails
+    /// at the connection level (`MySql::throwError`, wrapper.cpp:294-299).
+    connection_lost: Cell<bool>,
     /// The stored connection string, `connectInfo_` (`wrapper.hpp:111`) —
     /// [`PostgresStorage::reconnect`] re-runs it.
     conninfo: String,
@@ -574,7 +602,8 @@ impl PostgresStorage {
         Ok(Self {
             client: RefCell::new(client),
             schemas: HashMap::new(),
-            in_transaction: false,
+            in_transaction: Cell::new(false),
+            connection_lost: Cell::new(false),
             conninfo: conninfo.to_string(),
         })
     }
@@ -587,11 +616,14 @@ impl PostgresStorage {
     /// of the table shapes, not server state — and a transaction that
     /// was open on the dead connection is gone with it, the way the
     /// reference's `hasLostConnection` flag abandons one.
-    pub fn reconnect(&mut self) -> Result<(), DbError> {
+    pub fn reconnect(&self) -> Result<(), DbError> {
         let client =
             Client::connect(self.conninfo.as_str(), postgres::NoTls).map_err(map_db_error)?;
-        self.client = RefCell::new(client);
-        self.in_transaction = false;
+        drop(self.client.replace(client));
+        self.in_transaction.set(false);
+        // `MySql::connect` clears `hasLostConnection` on every new
+        // connection (wrapper.cpp:94-97).
+        self.connection_lost.set(false);
         Ok(())
     }
 
@@ -630,16 +662,16 @@ impl PostgresStorage {
         // The reference only ever has one transaction per connection
         // (the constructor sets `inTransaction`), so a second begin is
         // refused rather than left to PostgreSQL's warning-and-no-op.
-        if self.in_transaction {
+        if self.in_transaction.get() {
             return Err(DbError::Storage(
                 "the connection already has a transaction open".into(),
             ));
         }
-        self.client
-            .borrow_mut()
-            .batch_execute("BEGIN")
+        self.run_with_reconnect(|client| client.execute("START TRANSACTION", &[]))
             .map_err(map_db_error)?;
-        self.in_transaction = true;
+        // `inTransaction(true)` is set last in the reference: a failing
+        // execute leaves the connection outside any transaction.
+        self.in_transaction.set(true);
         Ok(())
     }
 
@@ -647,17 +679,76 @@ impl PostgresStorage {
     /// since [`PostgresStorage::begin_transaction`] becomes visible to
     /// the other connections at once.
     pub fn commit(&mut self) -> Result<(), DbError> {
-        if !self.in_transaction {
+        if !self.in_transaction.get() {
             return Err(DbError::Storage(
                 "the connection has no transaction open".into(),
             ));
         }
-        self.client
-            .borrow_mut()
-            .batch_execute("COMMIT")
+        self.run_with_reconnect(|client| client.execute("COMMIT", &[]))
             .map_err(map_db_error)?;
-        self.in_transaction = false;
+        self.in_transaction.set(false);
         Ok(())
+    }
+
+    /// Whether a transaction is open on this connection (the reference's
+    /// `MySqlConnectionString::inTransaction` flag).
+    pub fn in_transaction(&self) -> bool {
+        self.in_transaction.get()
+    }
+
+    /// Whether this connection was flagged as lost, the reference's
+    /// `sql_.hasLostConnection( true )`.
+    pub fn connection_lost(&self) -> bool {
+        self.connection_lost.get()
+    }
+
+    /// Commits the open transaction (`transaction.cpp:66-71`): the lane's
+    /// test face for [`PostgresStorage::commit`].
+    pub fn commit_transaction(&mut self) -> Result<(), DbError> {
+        self.commit()
+    }
+
+    /// Rolls the open transaction back — the lane's test face for
+    /// [`PostgresStorage::rollback`].
+    pub fn rollback_transaction(&mut self) -> Result<(), DbError> {
+        self.rollback()
+    }
+
+    /// Runs one statement with the reference's reconnect leg
+    /// (`MySql::realQuery`, wrapper.cpp:306-332): when the statement dies
+    /// because the connection dropped — the connection-level error family —
+    /// and this connection is outside a transaction, the connection is
+    /// re-established and the very same statement runs once more. Inside a
+    /// transaction the loss is terminal: the aborted work cannot be re-sent
+    /// on the new connection, so the error propagates
+    /// (`MySqlTransaction`'s destructor skips its `ROLLBACK` for the same
+    /// reason, transaction.cpp:41-47). A failed reconnect leaves the
+    /// original error standing (`wrapper.cpp:327-330`).
+    fn run_with_reconnect<T>(
+        &self,
+        mut op: impl FnMut(&mut Client) -> Result<T, postgres::Error>,
+    ) -> Result<T, postgres::Error> {
+        let first = op(&mut self.client.borrow_mut());
+        // `MySql::throwError` flags the connection whenever the failure
+        // is connection-level, whatever runs next (wrapper.cpp:294-299).
+        if let Err(error) = &first {
+            if error.is_closed() || error.as_db_error().is_none() {
+                self.connection_lost.set(true);
+            }
+        }
+        match first {
+            Err(error)
+                if (error.is_closed() || error.as_db_error().is_none())
+                    && !self.in_transaction.get() =>
+            {
+                if self.reconnect().is_ok() {
+                    op(&mut self.client.borrow_mut())
+                } else {
+                    Err(error)
+                }
+            }
+            outcome => outcome,
+        }
     }
 
     /// Rolls the open transaction back: the entity rows and the
@@ -670,16 +761,27 @@ impl PostgresStorage {
     /// (`transaction.cpp:52-59`); the port treats a failed `ROLLBACK` the
     /// same way.
     pub fn rollback(&mut self) -> Result<(), DbError> {
-        if !self.in_transaction {
+        if !self.in_transaction.get() {
             return Err(DbError::Storage(
                 "the connection has no transaction open".into(),
             ));
         }
-        self.in_transaction = false;
-        self.client
-            .borrow_mut()
-            .batch_execute("ROLLBACK")
-            .map_err(map_db_error)?;
+        // A closed client and an I/O failure are both connection-level
+        // (the reference's `CR_*` codes); a `ROLLBACK` carries no
+        // parameters, so any server-reported error is a real SQL failure.
+        // On a lost connection the reference skips the `ROLLBACK` and
+        // flags it (`transaction.cpp:41-47`).
+        match self.client.borrow_mut().batch_execute("ROLLBACK") {
+            Ok(_) => {}
+            Err(error) if error.is_closed() || error.as_db_error().is_none() => {
+                self.connection_lost.set(true);
+            }
+            Err(error) => {
+                self.in_transaction.set(false);
+                return Err(map_db_error(error));
+            }
+        }
+        self.in_transaction.set(false);
         Ok(())
     }
 
@@ -694,9 +796,8 @@ impl PostgresStorage {
         key: &EntityKey,
         mailbox: &BaseMailbox,
     ) -> Result<(), DbError> {
-        self.client
-            .borrow_mut()
-            .execute(
+        self.run_with_reconnect(|client| {
+            client.execute(
                 add_logon_sql().as_str(),
                 &[
                     &key.db_id,
@@ -707,7 +808,8 @@ impl PostgresStorage {
                     &stored_salt(mailbox.addr.salt),
                 ],
             )
-            .map_err(map_db_error)?;
+        })
+        .map_err(map_db_error)?;
         Ok(())
     }
 
@@ -718,23 +820,21 @@ impl PostgresStorage {
     /// different id re-points it, the same id is a no-op.
     pub fn add_entity_type(&mut self, type_id: EntityTypeId, name: &str) -> Result<(), DbError> {
         let current = self
-            .client
-            .borrow_mut()
-            .query_opt(get_entity_type_id_sql(), &[&name])
+            .run_with_reconnect(|client| client.query_opt(get_entity_type_id_sql(), &[&name]))
             .map_err(map_db_error)?;
         let id = i64::from(type_id);
         match current.map(|row| row.get::<_, i64>(0)) {
             None => {
-                self.client
-                    .borrow_mut()
-                    .execute(add_entity_type_sql().as_str(), &[&id, &name])
-                    .map_err(map_db_error)?;
+                self.run_with_reconnect(|client| {
+                    client.execute(add_entity_type_sql().as_str(), &[&id, &name])
+                })
+                .map_err(map_db_error)?;
             }
             Some(stored) if stored != id => {
-                self.client
-                    .borrow_mut()
-                    .execute(set_entity_type_id_sql().as_str(), &[&id, &name])
-                    .map_err(map_db_error)?;
+                self.run_with_reconnect(|client| {
+                    client.execute(set_entity_type_id_sql().as_str(), &[&id, &name])
+                })
+                .map_err(map_db_error)?;
             }
             Some(_) => {}
         }
@@ -870,9 +970,7 @@ impl PostgresStorage {
         let (params, nested_texts) = create_entity_params(schema, values)?;
         let refs: Vec<&(dyn ToSql + Sync)> = params.iter().map(|p| p.as_ref()).collect();
         let row = self
-            .client
-            .borrow_mut()
-            .query_one(sql.as_str(), &refs)
+            .run_with_reconnect(|client| client.query_one(sql.as_str(), &refs))
             .map_err(map_write_error)?;
         drop(nested_texts);
         Ok(row.get::<_, i64>(0))
