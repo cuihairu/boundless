@@ -57,8 +57,14 @@ export function volatilePriorities(def: EntityDef): Record<string, number | unde
     const child = findChild(def.volatile, name);
     if (!child) continue;
     const value = prefixFloat(child.value);
-    // The reference maps -1 to `ALWAYS` (FLT_MAX) and squares the rest.
-    out[name] = value === -1 ? Number.POSITIVE_INFINITY : (value ?? 0) * (value ?? 0);
+    // The reference's `asPriority` (`volatile_info.cpp:65-73`): a present
+    // child with no numeric text reads `asFloat(-1)` → -1 → `ALWAYS`
+    // (FLT_MAX); an explicit value squares; an absent child stays -1,
+    // the validator's `?? -Infinity` arm.
+    out[name] =
+      value === undefined || value === -1
+        ? Number.POSITIVE_INFINITY
+        : value * value;
   }
   return out;
 }
