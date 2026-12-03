@@ -1739,7 +1739,7 @@
 将 Python simple client、Android/iOS 客户端和 CellApp Controller/Extra 扩展示例纳入 `examples/sdk/` 兼容验证。SDK 实现与游戏引擎适配由 BW-21 交付。
 
 - [ ] **BW-14-02-01 运行 Python simple 示例**。**验收** 与新服务端完成登录。
-  - 卡点（服务端登录链路未落地，同 BW-14-01-02）：simple client 在参考 `examples/client_integration/python/simple/`（自带 res 树，实体定义已被 BW-04-04-04 `factory_loads_the_client_integration_example` 核对），其登录依赖新服务端 loginapp 挑战协商（BW-06-01-02）+ baseapp onLogin（BW-07-01），当前 `apps/server` 仅最小入口无登录处理。
+  - 卡点（2026-12-03 复核）：**登录协议面已落地**——BW-06-01-02 挑战协商（3244af7）、BW-06-01-03 缓存登录请求、BW-07-01 baseapp 装载/ID 分配，BW-09 dbapp 持久化经 `d544722` 合入 main；BW-14-01-02/01-05 已在进程内把「wire → billing → 回调机 → db::xml 持久化 → 重登读回」走通（c68667c/b96b2a4）。**仍缺两端**：① 参考 simple client 是 C++ 嵌入 Python 二进制（`examples/client_integration/python/simple/main.cpp:157` `logOnTo` → `lib/connection/server_connection.cpp` 全套 wire 栈），端口侧无 client connection 栈；② `apps/server` 仍为最小入口，无 `app::run` 角色运行时接线/网络面（同 BW-15-02-01 卡点，依赖平台 socket 面——当前由并发席位进行中）。故「与新服务端完成登录」需先交付客户端连接栈 + 服务端角色运行接线，本项在二者落地后方可勾。参考 simple client 的登录序列（资源初始化 → `EntityType::init` → 连接 helper → loginapp 公钥 → `logOnTo(server,user,pass)`）已盘点。
 - [x] **BW-14-02-02 运行原版 Android 示例互通测试**。**验收** 保存协议结果或宿主缺口。（commit 402c28a）
   - 宿主缺口（未运行互通测试）：`docs/review/bw14-02-02-03-mobile-interop-host-gap.md`（402c28a）——参考 `examples/client_integration/c_plus_plus/android/`（JNI + `android.app.NativeActivity` + `android_native_app_glue` + `connection_model` 静态库 + `-llog -landroid -lEGL -lGLESv1_CM`，NDK `armeabi-v7a`/`APP_STL=gnustl_static`/`APP_PLATFORM=android-9`）需 Android NDK 工具链 + 真机/模拟器，本机 Linux 无 NDK/设备；即使宿主就绪，互通目标（新服务端登录）亦未落地（同 02-01 卡点）。协议结果未采集；两侧缺口均已登记。
 - [x] **BW-14-02-03 运行原版 iOS 示例互通测试**。**验收** 保存协议结果或宿主缺口。（commit 402c28a）
@@ -3303,7 +3303,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 将 Python simple client、Android/iOS 客户端和 CellApp Controller/Extra 扩展示例纳入 `examples/sdk/` 兼容验证。SDK 实现与游戏引擎适配由 BW-21 交付。
 
 - [ ] **BW-14-02-01 运行 Python simple 示例**。**验收** 与新服务端完成登录。
-  - 卡点（服务端登录链路未落地，同 BW-14-01-02）：simple client 在参考 `examples/client_integration/python/simple/`（自带 res 树，实体定义已被 BW-04-04-04 `factory_loads_the_client_integration_example` 核对），其登录依赖新服务端 loginapp 挑战协商（BW-06-01-02）+ baseapp onLogin（BW-07-01），当前 `apps/server` 仅最小入口无登录处理。
+  - 卡点（2026-12-03 复核）：**登录协议面已落地**——BW-06-01-02 挑战协商（3244af7）、BW-06-01-03 缓存登录请求、BW-07-01 baseapp 装载/ID 分配，BW-09 dbapp 持久化经 `d544722` 合入 main；BW-14-01-02/01-05 已在进程内把「wire → billing → 回调机 → db::xml 持久化 → 重登读回」走通（c68667c/b96b2a4）。**仍缺两端**：① 参考 simple client 是 C++ 嵌入 Python 二进制（`examples/client_integration/python/simple/main.cpp:157` `logOnTo` → `lib/connection/server_connection.cpp` 全套 wire 栈），端口侧无 client connection 栈；② `apps/server` 仍为最小入口，无 `app::run` 角色运行时接线/网络面（同 BW-15-02-01 卡点，依赖平台 socket 面——当前由并发席位进行中）。故「与新服务端完成登录」需先交付客户端连接栈 + 服务端角色运行接线，本项在二者落地后方可勾。参考 simple client 的登录序列（资源初始化 → `EntityType::init` → 连接 helper → loginapp 公钥 → `logOnTo(server,user,pass)`）已盘点。
 - [x] **BW-14-02-02 运行原版 Android 示例互通测试**。**验收** 保存协议结果或宿主缺口。（commit 402c28a）
   - 宿主缺口（未运行互通测试）：`docs/review/bw14-02-02-03-mobile-interop-host-gap.md`（402c28a）——参考 `examples/client_integration/c_plus_plus/android/`（JNI + `android.app.NativeActivity` + `android_native_app_glue` + `connection_model` 静态库 + `-llog -landroid -lEGL -lGLESv1_CM`，NDK `armeabi-v7a`/`APP_STL=gnustl_static`/`APP_PLATFORM=android-9`）需 Android NDK 工具链 + 真机/模拟器，本机 Linux 无 NDK/设备；即使宿主就绪，互通目标（新服务端登录）亦未落地（同 02-01 卡点）。协议结果未采集；两侧缺口均已登记。
 - [x] **BW-14-02-03 运行原版 iOS 示例互通测试**。**验收** 保存协议结果或宿主缺口。（commit 402c28a）
