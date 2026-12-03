@@ -9,11 +9,7 @@
     "check:links": "python3 scripts/check-docs-links.py ."
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "vitepress": "^1.6.4"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
   }
 }

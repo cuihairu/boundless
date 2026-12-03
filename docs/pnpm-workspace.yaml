@@ -1,0 +1,18 @@
+# pnpm 12 reads these settings from here, not from the "pnpm" field in
+# package.json.
+#
+# The override lifts the transitive vite that vitepress 1.6.4 pins (^5.4.14)
+# onto the supported line: vite 5 has open Dependabot alerts and the only
+# esbuild line past the alert (>= 0.28.1) is the one vite 8 carries. esbuild
+# is a direct devDependency for the same reason and because vite 8 no longer
+# bundles it (vitepress calls transformWithEsbuild, which now needs it
+# installed separately).
+#
+# vite 8.4.1 is younger than pnpm 12's release-age policy allows, so the
+# policy exclude names it explicitly until the line ages in.
+minimumReleaseAgeExclude:
+  - vite@8.4.1
+onlyBuiltDependencies:
+  - esbuild
+overrides:
+  vite: ^8.4.1
