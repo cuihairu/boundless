@@ -186,6 +186,27 @@ impl NetworkInterface {
         shared
     }
 
+    /// The owner-dispatcher variant of [`NetworkInterface::new`]: the
+    /// reference constructor takes its owner's main dispatcher
+    /// (`network_interface.cpp:95` `NetworkInterface( EventDispatcher *
+    /// pMainDispatcher, ... )`), and in the role loop that owner is the
+    /// `bwMainT` dispatcher (`bwservice.hpp:123-125`). Same body as
+    /// [`NetworkInterface::new`] -- receiver, listening socket, attach --
+    /// over the given dispatcher instead of a fresh one, so the
+    /// interface's timers and its poller ride the loop that drives it.
+    pub fn new_on_dispatcher(
+        interface_type: InterfaceType,
+        dispatcher: Rc<EventDispatcher>,
+        listening_port: u16,
+        listening_interface: &str,
+    ) -> (Rc<NetworkInterface>, Rc<PacketReceiver>) {
+        let shared = Self::new_with_dispatcher(interface_type, dispatcher);
+        let receiver = PacketReceiver::new();
+        shared.recreate_listening_socket(&receiver, listening_port, listening_interface);
+        receiver.attach_interface(&shared);
+        (shared, receiver)
+    }
+
     /// `recreateListeningSocket` (network_interface.cpp:339): discard the
     /// current socket and create a new one on the requested interface.
     /// True on success; a not-good interface afterwards means failure.
@@ -987,6 +1008,25 @@ mod tests {
         interface_type: InterfaceType,
     ) -> (Rc<NetworkInterface>, Rc<PacketReceiver>) {
         NetworkInterface::new(interface_type, 0, "127.0.0.1")
+    }
+
+    /// The owner-dispatcher constructor rides the given loop: the
+    /// interface's dispatcher is the one handed over, not a fresh one.
+    #[test]
+    fn new_on_dispatcher_shares_the_owner_dispatcher() {
+        let dispatcher = Rc::new(EventDispatcher::new());
+        let (interface, _receiver) = NetworkInterface::new_on_dispatcher(
+            InterfaceType::Internal,
+            Rc::clone(&dispatcher),
+            0,
+            "127.0.0.1",
+        );
+
+        assert!(Rc::ptr_eq(&interface.dispatcher(), &dispatcher));
+        assert!(interface.is_good());
+        assert_ne!(interface.address().port, 0, "bound an ephemeral port");
+        let fd = interface.udp_socket().fileno();
+        assert!(interface.poller().is_registered(fd, true));
     }
 
     /// The four arms of the spec resolution
