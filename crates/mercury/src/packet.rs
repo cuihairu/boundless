@@ -247,13 +247,18 @@ impl Packet {
 
     /// `freeSpace()`: `MAX_SIZE - RESERVED_FOOTER_SIZE - msgEndOffset -
     /// footerSize - extraFilterSize` — the body room left with the
-    /// worst-case footers held back.
+    /// worst-case footers held back. The reference computes this in
+    /// signed ints (`packet.hpp:150`): a fragment packet packed to the
+    /// hilt legitimately lands *negative*, and every caller only ever
+    /// compares the value against a footer size, where zero and negative
+    /// are indistinguishable — so the port clamps at zero instead of
+    /// underflowing.
     pub fn free_space(&self) -> usize {
         PACKET_MAX_SIZE
-            - RESERVED_FOOTER_SIZE
-            - self.msg_end_offset
-            - self.footer_size
-            - self.extra_filter_size
+            .saturating_sub(RESERVED_FOOTER_SIZE)
+            .saturating_sub(self.msg_end_offset)
+            .saturating_sub(self.footer_size)
+            .saturating_sub(self.extra_filter_size)
     }
 
     /// `reserveFooter( nBytes )`: promise `n` trail bytes the body must
