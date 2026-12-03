@@ -63,19 +63,6 @@ const PyTrace_C_EXCEPTION: c_int = 6;
 /// second argument.
 const METH_NOARGS: c_int = 0x0004;
 
-/// `Py_tracefunc` (`Include/eval.h`): the signature `PyEval_SetProfile`
-/// installs.
-type PyTraceFunc =
-    unsafe extern "C" fn(*mut PyObject, *mut PyFrameObject, c_int, *mut PyObject) -> c_int;
-
-/// `PyFrameObject`: opaque. Only [`PyFrame_GetCode`] crosses into it, the
-/// accessor the reference's own 3.13 migration note calls for
-/// (`bw_profile.cpp:79-80`).
-#[repr(C)]
-pub struct PyFrameObject {
-    _private: (),
-}
-
 /// `PyCFunctionObject` (`Include/methodobject.h:63`) trimmed to the one
 /// field the tracer reads: the descriptor pointer sits right after the
 /// two-word object header (the layout test below pins the offset).
@@ -188,15 +175,6 @@ unsafe extern "C" {
     /// must carry the definition (the import machinery reads `md_def` back
     /// off the module), so `PyModule_New` alone is not enough here.
     fn PyModule_Create2(def: *mut PyModuleDef, apiver: c_int) -> *mut PyObject;
-
-    /// `PyEval_SetProfile` (`Include/ceval.h`): install the thread's trace
-    /// callback. A null function clears it, as `__onThreadEnd` does
-    /// (`bw_profile.cpp:142`).
-    fn PyEval_SetProfile(func: Option<PyTraceFunc>, arg: *mut PyObject);
-
-    /// `PyFrame_GetCode` (`Include/cpython/frameobject.h`): the frame's
-    /// code object, borrowed.
-    fn PyFrame_GetCode(frame: *mut PyFrameObject) -> *mut PyObject;
 
     /// `PyImport_AppendInittab` (`Include/import.h`): register a built-in
     /// module's init function; must precede `Py_Initialize`.
@@ -326,14 +304,14 @@ unsafe fn traced_c_function_name(arg: *mut PyObject) -> Option<String> {
 /// Called by CPython with the GIL held; `frame` is live for CALL/RETURN.
 unsafe extern "C" fn profile_func(
     _object: *mut PyObject,
-    frame: *mut PyFrameObject,
+    frame: *mut PyObject,
     action: c_int,
     arg: *mut PyObject,
 ) -> c_int {
     match action {
         PyTrace_CALL | PyTrace_RETURN => {
             // SAFETY: the frame is live for both events.
-            let code = unsafe { PyFrame_GetCode(frame) };
+            let code = unsafe { capi::PyFrame_GetCode(frame) };
             // SAFETY: the code object is live; a failed lookup leaves the
             // AttributeError set, exactly like the reference's unchecked
             // fall-through (`bw_profile.cpp:87-90`).
@@ -400,7 +378,7 @@ unsafe extern "C" fn method_on_thread_start(
         }
         let name = CStr::from_ptr(thread_name).to_string_lossy();
         global().add_this_thread(&name);
-        PyEval_SetProfile(Some(profile_func), std::ptr::null_mut());
+        capi::PyEval_SetProfile(Some(profile_func), std::ptr::null_mut());
         py_return_none()
     }
 }
@@ -418,7 +396,7 @@ unsafe extern "C" fn method_on_thread_end(
     // SAFETY: the interpreter owns the GIL.
     unsafe {
         global().remove_thread(profiler::this_thread_id());
-        PyEval_SetProfile(None, std::ptr::null_mut());
+        capi::PyEval_SetProfile(None, std::ptr::null_mut());
         py_return_none()
     }
 }
@@ -720,7 +698,7 @@ pub unsafe extern "C" fn py_init_bw_profile() -> *mut PyObject {
     }
     // PyEval_SetProfile( &profileFunc, NULL ) (bw_profile.cpp:343).
     // SAFETY: the interpreter owns the GIL.
-    unsafe { PyEval_SetProfile(Some(profile_func), std::ptr::null_mut()) };
+    unsafe { capi::PyEval_SetProfile(Some(profile_func), std::ptr::null_mut()) };
     module
 }
 

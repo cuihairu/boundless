@@ -572,7 +572,12 @@ unsafe extern "C" {
     pub fn Py_IncRef(obj: *mut PyObject);
     pub fn PyEval_RestoreThread(tstate: *mut std::os::raw::c_void);
     pub fn PyEval_SaveThread() -> *mut std::os::raw::c_void;
+    /// `PyEval_SetProfile` (`Include/ceval.h`): install the thread's trace
+    /// callback. A null function clears it, as `__onThreadEnd` does
+    /// (`bw_profile.cpp:142`).
     pub fn PyEval_SetProfile(profile_func: Option<PyTraceFunc>, object: *mut PyObject);
+    /// `PyFrame_GetCode` (`Include/cpython/frameobject.h`): the frame's
+    /// code object, borrowed.
     pub fn PyFrame_GetCode(frame: *mut PyObject) -> *mut PyObject;
     pub fn PyUnicode_AsUTF8(unicode: *mut PyObject) -> *const c_char;
     pub fn PyThreadState_Swap(tstate: *mut std::os::raw::c_void) -> *mut std::os::raw::c_void;
