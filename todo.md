@@ -1363,7 +1363,9 @@
 - [x] **BW-09-06-02 映射实体 schema 与字段**。**验收** Unicode、二进制和嵌套类型可往返。
   - 证据：面在主干（b3afdea `crates/db-postgres/src/store.rs` 字段映射 + `tests/round_trip.rs`，经 8c8dde8 并入、33757c7 断链面复核仍绿）。`unicode_binary_and_nested_values_round_trip`：跨 astral 平面/CJK/控制字节/引号文本、Blob `[0x00,0xff,0xfe,0x0a,0x0d,0x1a,0x80,0x00]` 与 `[0x00,0xc0]`、乱序字段嵌套 fixed dict 全部原样读回。
   - 验收测试（2026-12-03 本席活树实测）：`cargo test -p db-postgres --test round_trip` = **6 passed; 0 failed**（含上例，1.00s）。
-- [ ] **BW-09-06-03 映射账号表和唯一约束**。**验收** 重复账号产生合同错误。
+- [x] **BW-09-06-03 映射账号表和唯一约束**。**验收** 重复账号产生合同错误。
+  - 证据：面在主干（e68158f `crates/db-postgres/src/accounts.rs` + `tests/accounts.rs`：`bigworldLogOnMapping` 表 + log-on 名唯一索引；`store.rs:36` 引本单）。`a_duplicate_account_name_is_a_contract_error`：重复 log-on 名 → `DbError::DuplicateAccount` 合同错误；`the_name_key_is_bytes_not_text` 钉 bytes 键；读路径 join 回实体类型+id。
+  - 验收测试（2026-12-03 本席活树实测）：`cargo test -p db-postgres --test accounts` = **4 passed; 0 failed**（0.14s）。
 - [ ] **BW-09-06-04 实现 DBID 分配**。**验收** 并发创建无重复且重启连续可用。
 - [ ] **BW-09-06-05 实现实体读写删查**。**验收** 共用存储契约用例通过。
 - [ ] **BW-09-06-06 提交 PostgreSQL 事务**。**验收** 已提交的实体更新可从另一连接读回。
