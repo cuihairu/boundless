@@ -733,7 +733,16 @@ impl NetworkInterface {
         if !bundle.is_finalised() {
             bundle.finalise();
             if let Some(manager) = self.request_manager() {
-                bundle.add_reply_orders_to(&manager, Some(*addr));
+                // The caller's channel decides whether the orders ride a
+                // channel: a channelless send leaves them channelless, so
+                // each arms its own timeout -- the reference's login
+                // exhaustion depends on exactly that
+                // (`Request::Request`, request.cpp:17-28, the client's
+                // off-channel `logOn` requests). Pinning to the
+                // destination instead would silence every off-channel
+                // timeout.
+                let order_channel = channel.map(|channel| channel.borrow().addr());
+                bundle.add_reply_orders_to(&manager, order_channel);
             }
         }
 
