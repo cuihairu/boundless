@@ -88,11 +88,16 @@ fn the_memory_backend_serves_reads_without_a_database() {
 fn the_postgres_driver_stands_alone() {
     // The PostgreSQL driver enables and reports on its own connection
     // string; with no server listening it fails into the contract's error
-    // type without touching any other backend.
+    // type without touching any other backend. A refused connect is the
+    // connection-loss class, not a storage fault: the reference's
+    // `DatabaseException::isLostConnection` (database_exception.cpp:46-52)
+    // counts the can't-connect codes (CR_CONN_HOST_ERROR,
+    // CR_CONNECTION_ERROR), the same class `run_with_reconnect` answers
+    // to (`map_db_error`, store.rs).
     let err =
         PostgresStorage::connect("host=127.0.0.1 port=1 dbname=bigworld user=bigworld password=")
             .unwrap_err();
-    assert!(matches!(err, DbError::Storage(_)), "own failure: {err}");
+    assert!(matches!(err, DbError::LostConnection), "own failure: {err}");
     // The memory backend keeps serving while the postgres one is down.
     let store = MemoryStorage::new();
     assert_eq!(
