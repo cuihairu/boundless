@@ -89,6 +89,7 @@
 //!   clean/property/naming/feed/flag moves and the shader gates
 //!   (`tools/modeleditor_core/Models/mutant_materials.cpp`).
 
+pub mod animation_exporter;
 pub mod asset_compiler;
 pub mod asset_compiler_options;
 pub mod asset_processor;
@@ -127,3 +128,4 @@ pub mod texture_converter;
 pub mod texture_detail_level;
 pub mod vertex_format;
 pub mod visual_processor;
+pub mod world_machine_import;
