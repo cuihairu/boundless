@@ -801,6 +801,40 @@ impl Profiler {
         s.is_active || s.is_pending_active
     }
 
+    /// Whether profiling is live (`isActive_`): entries land in the
+    /// recording buffer.
+    pub fn is_active(&self) -> bool {
+        self.lock().is_active
+    }
+
+    /// Whether an arm is pending (`isPendingActive_`): enabled but not yet
+    /// taken live by a tick.
+    pub fn is_pending_active(&self) -> bool {
+        self.lock().is_pending_active
+    }
+
+    /// The collected frame's entries (`finalProfileEntryBuffer_`): the
+    /// buffer the last tick swapped in, cut at its live count. The
+    /// consumer's read-back probe — the tool dumps these to JSON.
+    pub fn final_entries(&self) -> Vec<ProfileEntry> {
+        let s = self.lock();
+        let buffer = &s.buffers[s.final_profile_entry_buffer];
+        buffer.entries[..buffer.entry_count as usize].to_vec()
+    }
+
+    /// The threads an end hook deferred to the consumer's sweep
+    /// (`threadsToRemove_`).
+    pub fn threads_to_remove(&self) -> Vec<u64> {
+        self.lock().threads_to_remove.iter().copied().collect()
+    }
+
+    /// The consumer's sweep (`profiler.cpp:2505-2518`): drop every thread
+    /// the end hooks parked in `threadsToRemove_`.
+    pub fn do_remove_threads(&self) {
+        let mut s = self.lock();
+        do_remove_threads_locked(&mut s);
+    }
+
     /// `Profiler::getFrameNumber` (`profiler.hpp:406`): processed frames.
     pub fn get_frame_number(&self) -> i32 {
         self.lock().frame
