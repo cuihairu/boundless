@@ -1,0 +1,19 @@
+[package]
+name = "entitydef-lsp"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-Custom"
+description = "EntityDef language server: stdio LSP over the authoritative entitydef parser (BW-27-01)"
+
+[dependencies]
+# entitydef/resources (the authoritative parser and res tree the
+# diagnostics bridge lands on) are re-added by the diagnostics delivery
+# commit; the transport ships first so the client contract is testable
+# end to end.
+lsp-server = { workspace = true }
+lsp-types = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "entitydef-lsp"
+path = "src/main.rs"

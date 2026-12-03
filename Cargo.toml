@@ -7,6 +7,7 @@ members = [
     "crates/mercury",
     "crates/contracts",
     "crates/entitydef",
+    "crates/entitydef-lsp",
     "crates/chunk",
     "crates/compiled-space",
     "crates/scene",
@@ -21,7 +22,6 @@ members = [
     "crates/server-runtime",
     "crates/test-support",
     "crates/asset-pipeline",
-    "crates/python-module",
     "crates/plugin-host",
     "crates/launcher",
     "crates/watcher",
@@ -64,6 +64,11 @@ postgres = "0.19"
 mysql = { version = "28", default-features = false, features = ["minimal-rust"] }
 # JSON encoding for the JSONB columns (the nested PropertyValue codec).
 serde_json = "1"
+# The entitydef-lsp stdio transport (BW-27-01): the reference's editor
+# integration speaks LSP; `lsp-server` is the synchronous channel crate,
+# `lsp-types` the wire types.
+lsp-server = "0.7"
+lsp-types = "0.97"
 
 # Internal crates, dependency direction: apps -> role runtimes -> contracts &
 # domain libs -> foundation (BW-16-01).
