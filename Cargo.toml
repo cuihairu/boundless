@@ -5,6 +5,7 @@ members = [
     "crates/platform",
     "crates/resources",
     "crates/mercury",
+    "crates/connection",
     "crates/contracts",
     "crates/entitydef",
     "crates/entitydef-lsp",

@@ -1,0 +1,12 @@
+[package]
+name = "connection"
+description = "BW-14-02-01 the client connection stack (lib/connection)"
+edition.workspace = true
+publish = false
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+foundation = { workspace = true }
+mercury = { workspace = true }
