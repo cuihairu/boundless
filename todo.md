@@ -1398,7 +1398,9 @@
 - [x] **BW-09-07-01 初始化 PostgreSQL 新库**。**验收** 从空库生成可启动 schema。
   - 证据：面在主干（e71ccdc `src/schema_init.rs` 286 行 + `tests/schema_init.rs` 166 行；参照 `sync_db/mysql_synchronise.cpp` `createSpecialBigWorldTables` + `versions.hpp` `DBAPP_CURRENT_VERSION`：固定表 `CREATE TABLE IF NOT EXISTS`、`bigworldInfo.version` 空表播种）。`an_empty_database_becomes_a_startable_schema`：空库→固定表齐、版本读回=当前版、实体表可建可写、二次初始化零变更（语句全带守卫）；`an_uninitialised_database_reads_no_version` 未初始化如实报无版本。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test schema_init` = **2 passed; 0 failed**（0.14s）。
-- [ ] **BW-09-07-02 提供 schema dry-run**。**验收** 数据库不变且报告拟执行语句。
+- [x] **BW-09-07-02 提供 schema dry-run**。**验收** 数据库不变且报告拟执行语句。
+  - 证据：面在主干（022bee4 `src/dry_run.rs` 166 行 + `tests/dry_run.rs` 190 行；plan/apply 分离——dry-run 只读现状出计划语句，不落库）。`a_fresh_database_is_reported_and_left_unchanged`：空库报出全部拟执行语句且库前后不变；`a_partially_initialised_database_reports_its_gaps` 半初始化只点名缺口；`an_up_to_date_database_reports_nothing` 已最新报空计划。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test dry_run` = **3 passed; 0 failed**（0.16s）。
 - [ ] **BW-09-07-03 应用 schema 更新**。**验收** 旧样本升级后可读。
 - [ ] **BW-09-07-04 导出并恢复备份**。**验收** 空目标库恢复相同记录。
 - [ ] **BW-09-07-05 导入 MySQL 实体及账号**。**验收** ID、关系和二进制字段对照。
