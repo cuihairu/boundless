@@ -8,13 +8,17 @@
 pub mod beeline;
 pub mod bot;
 pub mod bots_config;
+pub mod cross_cell;
 pub mod dense;
 pub mod executor;
 pub mod fleet;
+pub mod hotspot;
 pub mod hurricane;
 pub mod login_baseline;
+pub mod long_stability;
 pub mod metrics;
 pub mod patrol;
+pub mod reconnect;
 pub mod report;
 pub mod resource;
 pub mod scenario;
