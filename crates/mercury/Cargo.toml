@@ -10,3 +10,13 @@ repository.workspace = true
 [dependencies]
 foundation = { workspace = true }
 platform = { workspace = true }
+
+[dev-dependencies]
+# Network transport baselines (OPT-02-01-01): the RPC round trip, the
+# 64 KiB fragmentation, and the loopback wire legs. The other criterion
+# benches in the workspace declare it the same way.
+criterion = "0.8"
+
+[[bench]]
+name = "network"
+harness = false
