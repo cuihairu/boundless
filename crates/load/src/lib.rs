@@ -12,6 +12,7 @@ pub mod dense;
 pub mod executor;
 pub mod fleet;
 pub mod hurricane;
+pub mod login_baseline;
 pub mod metrics;
 pub mod patrol;
 pub mod report;
