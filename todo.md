@@ -1384,7 +1384,9 @@
 - [x] **BW-09-06-09 实现断链恢复**。**验收** 数据库恢复后新请求成功。
   - 证据：面在主干（d251cee `store.rs` 断链面 +203 行 + `tests/connection_recovery.rs` 337 行；33757c7 把全部十六语句收进 `run_with_reconnect` 漏斗——参照 `wrapper.hpp:111` `connectInfo_` 保连接串、断链后普通重连恢复）。`a_dropped_session_recovers_and_the_data_is_intact`：`pg_terminate_backend` 杀掉本连接服务端会话（等价服务端重启掉线）→ 下一请求失败 → `reconnect()` → 同样请求成功且库中数据完好；`a_reconnect_reports_the_database_being_unreachable`：库不在线时重连如实报错。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test connection_recovery` = **2 passed; 0 failed**（0.16s）。
-- [ ] **BW-09-06-10 验证账号重登**。**验收** 会话状态与 MySQL 基准相符。
+- [x] **BW-09-06-10 验证账号重登**。**验收** 会话状态与 MySQL 基准相符。
+  - 证据：面在主干（3289b33 `store.rs` `put_logon_record` 腿（57 行改）+ `tests/verify_relogon.rs` 246 行；MySQL 基准=`entity_type_mapping.cpp:779-781` `addLogOnRecord` 即 `INSERT ... ON DUPLICATE KEY UPDATE`，一 (typeID,databaseID) 一行，地址 htonl/htons 存）。`a_relogon_overwrites_the_record_like_the_mysql_upsert`：重登覆写整条 holder 记录；`a_refused_relogon_leaves_the_standing_holder`（参照 `dbapp.cpp:2153-2184` `onLogOnLoggedOnUser` 拒绝臂）：被拒重登不动在位 holder；`a_released_account_relogs_cleanly`：释放账号读回为空并干净换 holder。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test verify_relogon` = **3 passed; 0 failed**（0.17s）。
 - [ ] **BW-09-06-11 对接 auto-load 与 SQLite 归档**。**验收** 重启恢复对应实体。
 
 #### BW-09-07 PostgreSQL 数据库运维
