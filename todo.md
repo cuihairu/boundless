@@ -1401,7 +1401,9 @@
 - [x] **BW-09-07-02 提供 schema dry-run**。**验收** 数据库不变且报告拟执行语句。
   - 证据：面在主干（022bee4 `src/dry_run.rs` 166 行 + `tests/dry_run.rs` 190 行；plan/apply 分离——dry-run 只读现状出计划语句，不落库）。`a_fresh_database_is_reported_and_left_unchanged`：空库报出全部拟执行语句且库前后不变；`a_partially_initialised_database_reports_its_gaps` 半初始化只点名缺口；`an_up_to_date_database_reports_nothing` 已最新报空计划。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test dry_run` = **3 passed; 0 failed**（0.16s）。
-- [ ] **BW-09-07-03 应用 schema 更新**。**验收** 旧样本升级后可读。
+- [x] **BW-09-07-03 应用 schema 更新**。**验收** 旧样本升级后可读。
+  - 证据：面在主干（9aacde0 `src/upgrade.rs` 145 行 + `tests/upgrade.rs` 184 行；plan 由 dry_run 复用、apply 逐句执行，旧行全留）。`an_old_sample_upgrades_and_stays_readable`：旧样本库升级后实体行原样可读；`a_missing_table_plans_a_create` 缺表拟建；`an_unchanged_table_plans_nothing` 已齐拟零。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test upgrade` = **3 passed; 0 failed**（0.13s）。
 - [ ] **BW-09-07-04 导出并恢复备份**。**验收** 空目标库恢复相同记录。
 - [ ] **BW-09-07-05 导入 MySQL 实体及账号**。**验收** ID、关系和二进制字段对照。
 - [ ] **BW-09-07-06 校准导入后的 DBID 分配**。**验收** 新建实体不冲突。
