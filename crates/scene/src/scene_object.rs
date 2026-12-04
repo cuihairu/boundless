@@ -18,7 +18,7 @@ use crate::type_system::{RuntimeTypeID, fetch_type_name, hash_combine, object_ru
 /// Equality compares handle and type only (the reference `operator==`,
 /// hpp:112-116); the hash folds all three (`hash<SceneObject>`,
 /// hpp:262-273).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SceneObject {
     handle: u64,
     type_id: RuntimeTypeID,
@@ -96,6 +96,30 @@ impl SceneObject {
     pub fn type_name(&self) -> Option<&'static str> {
         let global = crate::type_system::object_context().get_global_id(self.type_id);
         fetch_type_name(global)
+    }
+}
+
+/// The debug field view, the `tools/visual_studio/visualizers/bigworld.natvis`
+/// face migrated to the Rust `Debug` surface (rust-analyzer / any IDE
+/// debugger renders it). The natvis `DisplayString` is
+/// `Object: {handle_} of type: {type_,u} ({type name lookup})` and its
+/// `Expand` names three items — `Handle` in hex, `Type` in decimal,
+/// `TypeName` through `SceneTypeSystem` — rendered here field for field.
+/// An unknown type id renders `(unknown)` where the natvis lookup would
+/// read past the table.
+impl std::fmt::Debug for SceneObject {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let type_name = self.type_name();
+        let mut structure = formatter.debug_struct(&format!(
+            "Object: {} of type: {} ({})",
+            self.handle,
+            self.type_id,
+            type_name.unwrap_or("unknown"),
+        ));
+        structure.field("handle", &format_args!("{:#x}", self.handle));
+        structure.field("type", &self.type_id);
+        structure.field("type_name", &type_name.unwrap_or("unknown"));
+        structure.finish()
     }
 }
 
@@ -223,6 +247,45 @@ mod tests {
         assert!(!object.is_type::<Projectile>());
         assert_eq!(object.type_id(), SceneObject::type_of::<EntityBody>());
         assert!(object.type_name().is_some(), "the type registered a name");
+    }
+
+    /// The debug field view (`bigworld.natvis` migrated to `Debug`): the
+    /// summary line reads `Object: {handle} of type: {type} ({name})` and
+    /// the expansion names exactly Handle (hex) / Type (decimal) /
+    /// TypeName — an IDE debugger expands the equivalent fields.
+    #[test]
+    fn the_debug_view_renders_the_natvis_face() {
+        let object = SceneObject::typed::<EntityBody>(42, SceneObjectFlags::new());
+        let name = object.type_name().expect("the type registered a name");
+
+        let rendered = format!("{object:?}");
+        let summary = format!("Object: 42 of type: {} ({name})", object.type_id());
+        assert!(
+            rendered.starts_with(&summary),
+            "natvis DisplayString face: {rendered}"
+        );
+        assert!(
+            rendered.contains(&format!("handle: {:#x}", 42)),
+            "Expand Handle in hex: {rendered}"
+        );
+        assert!(
+            rendered.contains(&format!("type: {}", object.type_id())),
+            "Expand Type in decimal: {rendered}"
+        );
+        assert!(
+            rendered.contains(&format!("type_name: \"{name}\"")),
+            "Expand TypeName through the lookup: {rendered}"
+        );
+
+        // An untyped object has no table entry: the lookup reads
+        // `(unknown)` where the natvis expression would read past the
+        // table.
+        let untyped = SceneObject::new();
+        let rendered = format!("{untyped:?}");
+        assert!(
+            rendered.starts_with("Object: 0 of type: 0 (unknown)"),
+            "untyped face: {rendered}"
+        );
     }
 
     #[test]
