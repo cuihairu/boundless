@@ -3006,10 +3006,18 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 以相同事件回放优化批处理和查询，比较导入速率、查询时延及内存占用，核对报表一致性。
 
-- [ ] **OPT-26-01-01 固定事件回放并采集查询基线**。**验收** 保留导入、查询及内存数据。
-- [ ] **OPT-26-01-02 评估导入批大小**。**验收** 报告吞吐和峰值内存。
-- [ ] **OPT-26-01-03 评估查询聚合**。**验收** 报告延迟变化。
-- [ ] **OPT-26-01-04 复算样本报表**。**验收** 窗口及计数与优化前一致。
+- [x] **OPT-26-01-01 固定事件回放并采集查询基线**。**验收** 保留导入、查询及内存数据。
+  - 证据：面在主干（e34dacd `tests/event_query_baseline.rs` 694 行 + `docs/review/opt-26-01-01-event-query-baseline.md` + `docs/review/fixtures/event-query/event-query.tsv` 39 行）。`the_fixed_event_replay_and_query_baseline_runs`：固定事件流回放 512 实体语料过真存储/查询面，import 速率/回放事件率/逐操作 get 与名字查找延迟/全扫 lookup 形/计数分配器逐窗分配·字节·峰值全部落档；5 钉子=语料确定性/回放步进终级/窗口划分语料/在线 stride 过滤腿/属性查询种子。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test event_query_baseline` = **6 passed; 0 failed**（14.42s）。
+- [x] **OPT-26-01-02 评估导入批大小**。**验收** 报告吞吐和峰值内存。
+  - 证据：面在主干（013f573 `tests/import_batch_candidates.rs` 380 行 + `docs/review/opt-26-01-02-import-batch.md` + `fixtures/import-batch/import-batch.tsv` 30 行）。`the_import_batch_shapes_report_throughput_and_peak`：同一 512 行语料落新表，per-row/per-16/per-64/per-256/全一事务五形各报吞吐（行/s）与计数分配器峰值内存；`the_batch_shapes_partition_the_corpus` 钉五形切分恰覆盖。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test import_batch_candidates` = **3 passed; 0 failed**（9.56s）。
+- [x] **OPT-26-01-03 评估查询聚合**。**验收** 报告延迟变化。
+  - 证据：面在主干（c578a23 `tests/query_aggregation_candidates.rs` 429 行 + `docs/review/opt-26-01-03-query-aggregation.md` + `fixtures/query-aggr/query-aggr.tsv` 21 行）。`the_query_aggregation_reports_the_latency_change`：01-01 基线点名名字查找最贵（`get_database_id_from_name` 逐行全扫 ~14× keyed get）→ 一次全扫建 name→id（与 level→ids）索引聚合解析同格——延迟变化照录 **~4746×（3009 µs → 0.634 µs）**，正确性钉死（聚合值=扫描值、回放世代改值后仍等）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test query_aggregation_candidates` = **3 passed; 0 failed**（9.67s）。
+- [x] **OPT-26-01-04 复算样本报表**。**验收** 窗口及计数与优化前一致。
+  - 证据：面在主干（7a1867c `tests/sample_report_rerun.rs` 441 行 + `docs/review/opt-26-01-04-sample-report-rerun.md`）。`the_sample_report_matches_the_baseline_after_every_optimization`：同固定事件流复算样本报表与预优化基线夹具逐字节比对——四级窗与五查询形计数全等；`the_baseline_fixture_is_present_and_pinned` 夹具在库且钉死、`replay_generations_and_step_are_pinned` 回放世代/步进钉死。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test sample_report_rerun` = **3 passed; 0 failed**（12.09s）。
 
 ## 5. 实施顺序与里程碑
 
