@@ -2906,17 +2906,29 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 - [ ] **OPT-07-01-01 记录备份和归档基线**。**验收** 保存带宽、队列及恢复耗时。
 - [ ] **OPT-07-01-02 优化备份序列化和归档**。**验收** 按同负载比较队列与恢复。
-- [ ] **OPT-07-01-03 优化 SharedData 传播**。**验收** 量化消息量变化。
-- [ ] **OPT-07-01-04 复跑接管**。**验收** 恢复实体和共享状态正确。
+- [x] **OPT-07-01-03 优化 SharedData 传播**。**验收** 量化消息量变化。
+  - 证据：面在主干（3d94054 `opt: batch shared data join sync and quantify messages`——共享数据同步的批量化候选 + `tests/shared_data_tuning.rs` 消息量账本；簇内前三行=备份/归档基线与压缩备份，本行落传播面）。`the_shared_data_tuning_quantifies_the_propagation_messages`：各传播形制下的消息量逐形对照照录。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test shared_data_tuning` = **1 passed; 0 failed**（0.00s）。历史勾行 15791c4 经重写回卷，本次为回补。
+- [x] **OPT-07-01-04 复跑接管**。**验收** 恢复实体和共享状态正确。
+  - 证据：面在主干（0541211 `tests/takeover_rerun.rs`；参照簇内 07-01-01..03 已落备份/压缩备份面，本行复跑接管面）。`the_takeover_rerun_restores_entities_and_shared_state`：接管后实体与共享状态逐值恢复正确。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test takeover_rerun` = **1 passed; 0 failed**（0.09s）。历史勾行 eef69d7 经重写回卷，本次为回补。
 
 ### OPT-08-01 密集 AOI 基线
 
 基于实测评估 AOI 索引、Witness 调度及安全的空间并行，衡量密集区 tick、广播量和跨边界迁移时长。复核可见集和事件顺序。
 
-- [ ] **OPT-08-01-01 记录密集 AOI 基线**。**验收** 保存 Tick、广播量和迁移耗时。
-- [ ] **OPT-08-01-02 评估 AOI 索引与 Witness 调度**。**验收** 报告候选收益。
-- [ ] **OPT-08-01-03 评估空间并行**。**验收** 报告跨边界时序及耗时。
-- [ ] **OPT-08-01-04 复跑可见集、事件顺序和迁移**。**验收** 状态正确。
+- [x] **OPT-08-01-01 记录密集 AOI 基线**。**验收** 保存 Tick、广播量和迁移耗时。
+  - 证据：面在主干（da8035c `tests/aoi_baseline.rs`——密集区 Tick、广播量与跨界迁移耗时的活面基线，供簇内候选对照）。`the_dense_aoi_baseline_records_tick_broadcast_and_migration`：三账逐项落档。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test aoi_baseline` = **1 passed; 0 failed**（2.43s）。历史勾行 61b7880/1046564/7377d2c 经重写回卷，本次为回补。
+- [x] **OPT-08-01-02 评估 AOI 索引与 Witness 调度**。**验收** 报告候选收益。
+  - 证据：面在主干（df56239 `tests/aoi_candidates.rs`——三候选在活面上仿真不动生产行为，逐一对照 01-01 基线）。`the_aoi_candidates_report_the_gains`：候选收益逐候选照录（裁定汇总见席档：shuffle 步进不值、滞回只在 flutter 付钱、跳空帧最大但属调度侧）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test aoi_candidates` = **1 passed; 0 failed**（2.57s）。历史勾行 67fb6b8 经重写回卷，本次为回补。
+- [x] **OPT-08-01-03 评估空间并行**。**验收** 报告跨边界时序及耗时。
+  - 证据：面在主干（5882f3a `tests/space_parallel_eval.rs`——驱动活迁移面并逐段计时）。`the_space_parallel_eval_reports_the_boundary_sequence_and_cost`：跨界时序逐段+耗时照录（裁定=空间并行即数据并行、per-migration 平坦）；`the_boundary_payloads_keep_their_reference_shape` 钉载荷参照形。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test space_parallel_eval` = **2 passed; 0 failed**（0.00s）。历史勾行 36c1fde/2db8053 经重写回卷，本次为回补。
+- [x] **OPT-08-01-04 复跑可见集、事件顺序和迁移**。**验收** 状态正确。
+  - 证据：面在主干（0be9de4 `tests/aoi_state_recheck.rs`——簇内各测面重放后逐 tick/逐段断言状态）。`the_rerun_holds_the_visible_sets_and_the_event_order` 可见集与事件序保持、`the_hysteresis_form_keeps_its_state_band` 滞回态带、`the_migration_stages_end_in_the_reference_state` 迁移各段终态=参照态。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test aoi_state_recheck` = **3 passed; 0 failed**（0.36s）。历史勾行 cd7a39a/7dc9094 经重写回卷，本次为回补。
 
 ### OPT-09-01 分别采集 MySQL 与 PostgreSQL 基线
 
@@ -2957,9 +2969,15 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 降低日志、Watcher、Profiler 的观测成本。验证背压、关闭观测后的开销及新旧工具查询兼容。
 
-- [ ] **OPT-12-01-01 记录各观测通道开销**。**验收** 分离日志、Watcher 和 Profiler。
-- [ ] **OPT-12-01-02 降低观测成本**。**验收** 报告启用和关闭时的差值。
-- [ ] **OPT-12-01-03 复跑背压与工具互通**。**验收** 查询及数据记录符合契约。
+- [x] **OPT-12-01-01 记录各观测通道开销**。**验收** 分离日志、Watcher 和 Profiler。
+  - 证据：面在主干（9cd6ad4 `tests/observation_channels_baseline.rs`——三通道隔离驱动，逐操作开销只归一条通道；历史勾行 aaa7a70 经重写回卷）。`the_observation_channels_separate`：日志 ~198ns/条（disk 序列化占 97%）、watcher 路径读写 785/821ns、profiler 事件 164ns+tick 2.1µs@100 entries、init 524µs 一次性（2026-11-26 档案数字，2026-12-04 复跑绿）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test observation_channels_baseline` = **1 passed; 0 failed**（0.01s）。
+- [x] **OPT-12-01-02 降低观测成本**。**验收** 报告启用和关闭时的差值。
+  - 证据：面在主干（9a74213 `feat: report the observation gate delta` 门自报面 + 1a64d63 `tests/observation_gate_delta.rs`；历史勾行 4111efb 经重写回卷）。`the_observation_gates_report_their_deltas`：启停差值逐门照录——profiler entry 门 1.61×（关了仍付 mutex lock）、tick 门 37.7×（2907→77ns）、eventstats 门 28.6×（449→16ns）、日志调用点优先级门 16×（213→13ns）（2026-11-26 档案数字，2026-12-04 复跑绿）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test observation_gate_delta` = **1 passed; 0 failed**（0.01s）。
+- [x] **OPT-12-01-03 复跑背压与工具互通**。**验收** 查询及数据记录符合契约。
+  - 证据：面在主干（8f4e047 `tests/observation_contracts_rerun.rs`；历史勾行 cd3bd71 经重写回卷）。`the_contracts_rerun_under_backpressure_and_queries`：真 `UserLogWriter` 12 条 %d@96B 段预算→3 roll+单活跃不变量+read_entry(0) 回读逐字节；`QueryableLog`+run_query 插值/严重度过滤/未知 category/Backwards 逆序；watcher 值+comment+mode 三元组+坏 parse 拒写保值+eventstats 挂载子节点。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test observation_contracts_rerun` = **1 passed; 0 failed**（0.00s）。
 
 ### OPT-13-01 冷构建、增量与编辑器加载
 
