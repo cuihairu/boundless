@@ -72,3 +72,67 @@ max_visible	3
 
 本行只覆盖 **Linux 单机**运行面与离线工具证据；三端（BW-15-03/04）与跨端组合（BW-15-05-04/05）
 不在本行。bots 跑在离线面（`topology: offline`）：真实多机拓扑与跨端登录链路属 BW-14-02-01/BW-15-05-04 的卡点。
+
+## 5. 增补（2026-12-05）：四个后入场景的运行面与门禁复测
+
+BW-17-03-05 把场景集扩到 7 例后，`crates/load/src/smoke.rs` 一直只有 §1 的三例离线运行面，
+`cross-cell`/`reconnect`/`long-stability`/`hotspot-baseline` 四例在 `ci/load.sh` 每晚 SKIP
+（"has no offline run face yet"）。本次为四例各接离线运行面（`run_face` 四臂 + `smoke_metrics`
+四臂 + `SmokeRun` 四变体，`SmokeError::Unsupported` 收口为幻影 kind 拒绝），场景集首次全点亮。
+
+**门禁复测**（2026-12-05 本机）：`cargo test -p load` **180 passed**（含四例双跑复现
+`the_saved_kinds_smoke_green_and_reproduce` 与带内指标钉子
+`the_joined_faces_carry_their_banded_metrics`）；`TMPDIR=/tmp CI_OUT=ci-out ./ci/load.sh`
+**load-run PASS 7/7 出结果 0 skipped** + **load-thresholds PASS 7/7 在记录基线带内**；
+`cargo clippy -p load -p bots --all-targets` 0 告警；`cargo fmt -p load -p bots` 净。
+
+**四例样例输出**（harness 默认 30s 预算 / 4 clients，落 `ci-out/load/*.tsv`；固定种子
+cross-cell 161803 / reconnect 141421 / long-stability 173205 / hotspot-baseline 271828，
+与入库 fixture 报告一致）：
+
+```
+# cross-cell
+bots_set_out	4
+crossings_completed	0
+crossing_success_rate	0
+
+# reconnect
+bots_dropped	4
+recoveries_completed	4
+mean_recovery_ticks	2
+sample_period	0.1
+
+# long-stability
+bots_online	4
+ticks	300
+sampling_period_secs	3.700000048
+resource_sample_count	8
+min_online_ratio	1
+
+# hotspot-baseline
+bots	4
+window_ticks	300
+drain_ticks	75
+recoveries_completed	4
+mean_recovery_ticks	2
+max_recovery_ticks	2
+sampling_period_secs	4.599999905
+resource_sample_count	8
+load_min_online_ratio	0.75
+```
+
+**报告复验**：`LOAD_REPORT` 机器可读 JSON 复跑 reconnect——`schema 1` / `scenario reconnect` /
+`generator load 0.1.0` / `topology linux-offline` / `seed 141421` / `values` 四值与 stdout 逐值一致，
+六字段契约成立（同 §2）。
+
+**口径勘误**：§1 的 steady-move `trajectory_sum` 旧录 `396.2326…` 是 **15s 预算**录制；今日
+harness 默认 30s 预算跑出 `412.0134…`。该值随窗口长度变化，属 envelope-dependent——
+`tests/load/baselines.tsv` 刻意只 band 包络无关指标（steady-move 仅 `bots_online min 1`），
+同预算双跑 md5 全等（30s 下 `3a2f33d5…`）确定性成立，与本仓「band 不随包络漂移」裁定一致。
+四新例同理：`crossing_success_rate` 在截断窗口刻意不 band（20s 包络内 bot 未走完 300 单位跨壁），
+band 的全是包络无关面（`bots_set_out`/恢复计数/采样计数/在线比）。
+
+**离线工具腿复测**：`cargo test -p asset-pipeline` **530 passed**（asset_processor /
+offline_processor / res_packer / resource_checker 四工具面全绿）；EL7 互通样例输出证据同 §3，
+其回读等价永久测试 `an_el7_res_packer_file_reads_back_identical_to_its_xml_source`
+（`crates/resources/src/packed.rs`）复跑 **1 passed**。

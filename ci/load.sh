@@ -350,7 +350,7 @@ self_test() {
     # (saved scenarios whose run face has not landed yet ride along in the
     # scenario set; failing the lane for them red-denied the nightly).
     printf '%s\n' '#!/bin/sh' \
-        'echo "bots: x.xml: scenario kind \"cross-cell\" has no offline run face yet" >&2'\
+        'echo "bots: x.xml: scenario kind \"ghost-cell\" has no offline run face yet" >&2'\
         'exit 1' >"$r/tests/load/scenarios/ghost.sh"
     chmod +x "$r/tests/load/scenarios/ghost.sh"
     local grc=0

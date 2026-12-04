@@ -20,8 +20,12 @@ use std::fmt;
 use std::time::Duration;
 
 use crate::bot::FD_PER_BOT;
+use crate::cross_cell::{CrossingLedger, run_cross_cell};
 use crate::dense::{DenseAoiLedger, run_dense_aoi};
+use crate::hotspot::{HotspotBaselineLedger, run_hotspot_baseline};
 use crate::hurricane::{HurricaneLedger, run_login_hurricane};
+use crate::long_stability::{LongStabilityLedger, run_long_stability};
+use crate::reconnect::{ReconnectLedger, run_reconnect};
 use crate::scenario::Scenario;
 use crate::steady::{SteadyLedger, run_steady_movement};
 
@@ -62,8 +66,8 @@ impl fmt::Display for MetricValue {
 /// Why a scenario cannot be smoked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SmokeError {
-    /// The scenario's kind has no offline run face yet (the undelivered
-    /// scenario kinds: cross-cell, reconnect, long-stability).
+    /// The scenario's kind has no offline run face yet (a scenario name
+    /// no offline face claims).
     Unsupported {
         /// The scenario name that named no known kind.
         name: String,
@@ -101,6 +105,14 @@ pub enum SmokeRun {
     Steady(SteadyLedger),
     /// The dense AOI run's record.
     Dense(DenseAoiLedger),
+    /// The cross-cell run's record.
+    Crossing(CrossingLedger),
+    /// The reconnect run's record.
+    Reconnect(ReconnectLedger),
+    /// The long-stability soak's record.
+    LongStability(LongStabilityLedger),
+    /// The hotspot/fault baseline's record.
+    Hotspot(HotspotBaselineLedger),
 }
 
 /// Clamp a saved scenario to the smoke envelope: the concurrency is the
@@ -164,6 +176,26 @@ pub fn run_face(scenario: &Scenario) -> Result<SmokeRun, SmokeError> {
             scenario.fixed_seed,
         ))),
         "dense-aoi" => Ok(SmokeRun::Dense(run_dense_aoi(scenario, 5.0, 25.0))),
+        "cross-cell" => Ok(SmokeRun::Crossing(run_cross_cell(
+            scenario,
+            fd_limit,
+            scenario.fixed_seed,
+        ))),
+        "reconnect" => Ok(SmokeRun::Reconnect(run_reconnect(
+            scenario,
+            fd_limit,
+            scenario.fixed_seed,
+        ))),
+        "long-stability" => Ok(SmokeRun::LongStability(run_long_stability(
+            scenario,
+            fd_limit,
+            scenario.fixed_seed,
+        ))),
+        "hotspot-baseline" => Ok(SmokeRun::Hotspot(run_hotspot_baseline(
+            scenario,
+            fd_limit,
+            scenario.fixed_seed,
+        ))),
         other => Err(SmokeError::Unsupported {
             name: other.to_string(),
         }),
@@ -229,6 +261,86 @@ pub fn smoke_metrics(run: &SmokeRun) -> Vec<(String, MetricValue)> {
                 ("density".to_string(), MetricValue::F32(ledger.density)),
                 ("avg_visible".to_string(), MetricValue::Float(avg_visible)),
                 ("max_visible".to_string(), int(max_visible as i64)),
+            ]
+        }
+        SmokeRun::Crossing(ledger) => vec![
+            ("bots_set_out".to_string(), int(ledger.tracks.len() as i64)),
+            (
+                "crossings_completed".to_string(),
+                int(ledger.crossings_completed() as i64),
+            ),
+            (
+                "crossing_success_rate".to_string(),
+                MetricValue::Float(ledger.crossing_success_rate()),
+            ),
+        ],
+        SmokeRun::Reconnect(ledger) => vec![
+            ("bots_dropped".to_string(), int(ledger.tracks.len() as i64)),
+            (
+                "recoveries_completed".to_string(),
+                int(ledger.recoveries_completed() as i64),
+            ),
+            (
+                "mean_recovery_ticks".to_string(),
+                MetricValue::Float(ledger.mean_recovery_ticks()),
+            ),
+            (
+                "sample_period".to_string(),
+                MetricValue::F32(ledger.sample_period),
+            ),
+        ],
+        SmokeRun::LongStability(ledger) => {
+            // The resource numbers themselves are wall-clock and stay in
+            // the report; only the schedule's shape (the period and the
+            // sample count) is reproducible, so only they travel here.
+            let bots_online = ledger.online.iter().copied().max().unwrap_or(0);
+            vec![
+                ("bots_online".to_string(), int(bots_online as i64)),
+                ("ticks".to_string(), int(ledger.window_ticks as i64)),
+                (
+                    "sampling_period_secs".to_string(),
+                    MetricValue::Float(ledger.resource_period.as_secs_f64()),
+                ),
+                (
+                    "resource_sample_count".to_string(),
+                    int(ledger.samples.len() as i64),
+                ),
+                (
+                    "min_online_ratio".to_string(),
+                    MetricValue::Float(ledger.min_online_ratio()),
+                ),
+            ]
+        }
+        SmokeRun::Hotspot(ledger) => {
+            let bots = ledger.online.iter().copied().max().unwrap_or(0);
+            vec![
+                ("bots".to_string(), int(bots as i64)),
+                ("window_ticks".to_string(), int(ledger.window_ticks as i64)),
+                ("drain_ticks".to_string(), int(ledger.drain_ticks as i64)),
+                (
+                    "recoveries_completed".to_string(),
+                    int(ledger.recoveries_completed() as i64),
+                ),
+                (
+                    "mean_recovery_ticks".to_string(),
+                    MetricValue::Float(ledger.mean_recovery_ticks()),
+                ),
+                (
+                    "max_recovery_ticks".to_string(),
+                    int(ledger.max_recovery_ticks() as i64),
+                ),
+                (
+                    "sampling_period_secs".to_string(),
+                    MetricValue::Float(ledger.resource_period.as_secs_f64()),
+                ),
+                (
+                    "resource_sample_count".to_string(),
+                    int(ledger.samples.len() as i64),
+                ),
+                (
+                    "load_min_online_ratio".to_string(),
+                    MetricValue::Float(ledger.load_window_min_online_ratio()),
+                ),
             ]
         }
     }
@@ -321,12 +433,20 @@ mod tests {
         assert_eq!(floored.duration, Duration::from_secs(0));
     }
 
-    /// The acceptance face: each delivered kind, loaded from its saved XML
-    /// and run twice through the smoke, is refused nothing, and the second
-    /// pass records the same metrics — the failure that re-runs.
+    /// The acceptance face: every saved kind, loaded from its XML and run
+    /// twice through the smoke, is refused nothing, and the second pass
+    /// records the same metrics — the failure that re-runs.
     #[test]
     fn the_saved_kinds_smoke_green_and_reproduce() {
-        for name in ["login-hurricane", "steady-move", "dense-aoi"] {
+        for name in [
+            "login-hurricane",
+            "steady-move",
+            "dense-aoi",
+            "cross-cell",
+            "reconnect",
+            "long-stability",
+            "hotspot-baseline",
+        ] {
             let saved = saved(name);
             let (capped, run) =
                 run_smoke(&saved, &caps()).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -337,6 +457,67 @@ mod tests {
             assert_eq!(&metrics, &smoke_metrics(&rerun), "{name} did not reproduce");
             assert_eq!(capped.concurrency, 4, "{name} ignored the clients cap");
         }
+    }
+
+    /// The four faces that joined last carry the metrics their recorded
+    /// baselines band (`tests/load/baselines.tsv`): the crossing sets out,
+    /// a dropped bot recovers in two ticks, the soak holds its fleet and
+    /// samples its schedule, and the faulted window recovers what it
+    /// dropped.
+    #[test]
+    fn the_joined_faces_carry_their_banded_metrics() {
+        let read = |name: &str, key: &str| -> MetricValue {
+            let saved = saved(name);
+            let (_, run) = run_smoke(&saved, &caps()).unwrap_or_else(|e| panic!("{name}: {e}"));
+            find(&smoke_metrics(&run), key).clone()
+        };
+        // The crossing face: setting out is the banded invariant; the
+        // crossing itself completes only when the window is long enough
+        // for the bots' speed draw to carry them over (the nightly
+        // envelope), so at the smoke cap the rate is a valid fraction.
+        assert_eq!(read("cross-cell", "bots_set_out"), MetricValue::Int(4));
+        assert!(
+            matches!(read("cross-cell", "crossing_success_rate"), MetricValue::Float(v) if (0.0..=1.0).contains(&v))
+        );
+
+        assert_eq!(read("reconnect", "bots_dropped"), MetricValue::Int(4));
+        assert_eq!(
+            read("reconnect", "recoveries_completed"),
+            MetricValue::Int(4)
+        );
+        assert_eq!(
+            read("reconnect", "mean_recovery_ticks"),
+            MetricValue::Float(2.0)
+        );
+        assert!(
+            matches!(read("reconnect", "sample_period"), MetricValue::F32(v) if (v - 0.1).abs() < 1e-6)
+        );
+
+        assert_eq!(read("long-stability", "bots_online"), MetricValue::Int(4));
+        assert_eq!(
+            read("long-stability", "min_online_ratio"),
+            MetricValue::Float(1.0)
+        );
+        assert!(
+            matches!(read("long-stability", "resource_sample_count"), MetricValue::Int(n) if n >= 1)
+        );
+
+        assert_eq!(
+            read("hotspot-baseline", "recoveries_completed"),
+            MetricValue::Int(4)
+        );
+        assert_eq!(
+            read("hotspot-baseline", "mean_recovery_ticks"),
+            MetricValue::Float(2.0)
+        );
+        assert_eq!(
+            read("hotspot-baseline", "max_recovery_ticks"),
+            MetricValue::Int(2)
+        );
+        assert_eq!(
+            read("hotspot-baseline", "load_min_online_ratio"),
+            MetricValue::Float(0.75)
+        );
     }
 
     /// The hurricane's metric lines are hand-checked off the ramp curve:
@@ -387,19 +568,19 @@ mod tests {
         assert!((as_float(find(&metrics, "avg_visible")) - 3.0).abs() < 1e-12);
     }
 
-    /// A scenario kind with no offline run face is refused by name — the
-    /// saved cross-cell file parses, but nothing can run it yet.
+    /// A scenario name no offline face claims is refused by name — the
+    /// refusal is the dispatcher's arm, exercised on a phantom kind.
     #[test]
     fn an_undelivered_kind_is_refused_by_name() {
-        let saved = saved("cross-cell");
-        let error = run_smoke(&saved, &caps()).expect_err("unsupported kind ran");
+        let phantom = scenario("ghost-kind", 2, 3);
+        let error = run_smoke(&phantom, &caps()).expect_err("unsupported kind ran");
         assert_eq!(
             error,
             SmokeError::Unsupported {
-                name: "cross-cell".to_string()
+                name: "ghost-kind".to_string()
             }
         );
-        assert!(error.to_string().contains("cross-cell"));
+        assert!(error.to_string().contains("ghost-kind"));
     }
 
     /// A face that would not reproduce is refused by name — the second
