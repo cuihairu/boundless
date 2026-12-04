@@ -1395,7 +1395,9 @@
 
 提供建库、schema 同步与 dry-run、备份恢复和现有 MySQL 数据导入。用原版样本核对实体 ID、账号关联、二进制字段、默认值和下一个可分配 DBID。验证迁移失败时的状态和重试行为。
 
-- [ ] **BW-09-07-01 初始化 PostgreSQL 新库**。**验收** 从空库生成可启动 schema。
+- [x] **BW-09-07-01 初始化 PostgreSQL 新库**。**验收** 从空库生成可启动 schema。
+  - 证据：面在主干（e71ccdc `src/schema_init.rs` 286 行 + `tests/schema_init.rs` 166 行；参照 `sync_db/mysql_synchronise.cpp` `createSpecialBigWorldTables` + `versions.hpp` `DBAPP_CURRENT_VERSION`：固定表 `CREATE TABLE IF NOT EXISTS`、`bigworldInfo.version` 空表播种）。`an_empty_database_becomes_a_startable_schema`：空库→固定表齐、版本读回=当前版、实体表可建可写、二次初始化零变更（语句全带守卫）；`an_uninitialised_database_reads_no_version` 未初始化如实报无版本。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test schema_init` = **2 passed; 0 failed**（0.14s）。
 - [ ] **BW-09-07-02 提供 schema dry-run**。**验收** 数据库不变且报告拟执行语句。
 - [ ] **BW-09-07-03 应用 schema 更新**。**验收** 旧样本升级后可读。
 - [ ] **BW-09-07-04 导出并恢复备份**。**验收** 空目标库恢复相同记录。
