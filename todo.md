@@ -1525,7 +1525,7 @@
 
 - [x] **BW-10-07-01 固定测试地图和期望值**（097b5fb）。**验收** 含坡、洞、障碍和两个相邻 Chunk。
   - 证据：固定地图夹具+原版 el7 生成器（`docs/review/fixtures/waypoint/gen_fixed_map.cpp`/`.log`，逐字节真值）；`fixed_map.rs` 749 行断言坡/洞/障碍/两相邻 Chunk 的装载与坐标。证据档 `docs/review/bw10-07-01-fixed-test-map.md`。
-- [x] **BW-10-07-02 执行地图编辑和生成**（b99cb0e）。**验收** 新版导出后可被基准目标消费。
+- [x] **BW-10-07-02 执行地图编辑和生成**（b99cb0e）。**验收** 新版导出后可被基准目标消费。（两腿面：**生成腿**=generator/navgen_map.rs（e5670ac 收口）——×10 固定图（ground 4.0+hole strip x∈[2,3) z∈[0,5)+ramp z∈[5,10) 升 4.5→9.5+obstacle slab x∈[6.5,8.5) z∈[4,6) h13+chunk seam x=5）按 navgen per-chunk 管线序（chunk_waypoint_generator.cpp:139-194：flood→generate→邻 chunk 边→streamline→membership→asBinary）重跑 Rust flood+BSP，输出按参照 harness `gen_navgen_map.cpp` 格式逐行对照真值档 docs/review/fixtures/waypoint/gen_navgen_map.log；**消费腿**=crates/waypoint/tests/genmap.rs——导出字节经 `ChunkWaypointSetData::readWaypointSet` 装载后按 gen_navgen_paths.log 重放 containment/find/NavLoc/A* 探针。**2026-12-05 修复**：生成腿声明在单亲 consolidation（8c8dde8 族）中被吞致孤儿（真值档全树唯此孤儿消费），恢复 `f167015`（generator.rs `#[cfg(test)] mod navgen_map;` 一行），waypoint-gen 104 测绿（含恢复的 navgen_map 腿），clippy --all-targets/fmt 净）
   - 证据：navgen 块管线+固定两块图，原版 `gen_navgen_map.cpp` 打印 3710 行逐字节真值 `gen_navgen_map.log`；`waypoint/tests/genmap.rs` 2 例。证据档 `docs/review/bw10-07-02-map-edit-generate.md`。
 - [x] **BW-10-07-03 从服务端加载该地图**（be48399）。**验收** 坐标、地形和 Portal 状态吻合。
   - 证据：`genmap_load.rs` 599 行逐位回放原版 `gen_mapload.cpp`（el7 原库真值 `gen_mapload.err`），chunk/portal 绑定与 chunk/set 级 A* 探针含双向缝穿越与长路线一次穿越拒绝。证据档 `docs/review/bw10-07-03-server-load-map.md`。
@@ -3202,7 +3202,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 - [x] **BW-10-07-01 固定测试地图和期望值**（097b5fb）。**验收** 含坡、洞、障碍和两个相邻 Chunk。
   - 证据：固定地图夹具+原版 el7 生成器（`docs/review/fixtures/waypoint/gen_fixed_map.cpp`/`.log`，逐字节真值）；`fixed_map.rs` 749 行断言坡/洞/障碍/两相邻 Chunk 的装载与坐标。证据档 `docs/review/bw10-07-01-fixed-test-map.md`。
-- [x] **BW-10-07-02 执行地图编辑和生成**（b99cb0e）。**验收** 新版导出后可被基准目标消费。
+- [x] **BW-10-07-02 执行地图编辑和生成**（b99cb0e）。**验收** 新版导出后可被基准目标消费。（两腿面：**生成腿**=generator/navgen_map.rs（e5670ac 收口）——×10 固定图（ground 4.0+hole strip x∈[2,3) z∈[0,5)+ramp z∈[5,10) 升 4.5→9.5+obstacle slab x∈[6.5,8.5) z∈[4,6) h13+chunk seam x=5）按 navgen per-chunk 管线序（chunk_waypoint_generator.cpp:139-194：flood→generate→邻 chunk 边→streamline→membership→asBinary）重跑 Rust flood+BSP，输出按参照 harness `gen_navgen_map.cpp` 格式逐行对照真值档 docs/review/fixtures/waypoint/gen_navgen_map.log；**消费腿**=crates/waypoint/tests/genmap.rs——导出字节经 `ChunkWaypointSetData::readWaypointSet` 装载后按 gen_navgen_paths.log 重放 containment/find/NavLoc/A* 探针。**2026-12-05 修复**：生成腿声明在单亲 consolidation（8c8dde8 族）中被吞致孤儿（真值档全树唯此孤儿消费），恢复 `f167015`（generator.rs `#[cfg(test)] mod navgen_map;` 一行），waypoint-gen 104 测绿（含恢复的 navgen_map 腿），clippy --all-targets/fmt 净）
   - 证据：navgen 块管线+固定两块图，原版 `gen_navgen_map.cpp` 打印 3710 行逐字节真值 `gen_navgen_map.log`；`waypoint/tests/genmap.rs` 2 例。证据档 `docs/review/bw10-07-02-map-edit-generate.md`。
 - [x] **BW-10-07-03 从服务端加载该地图**（be48399）。**验收** 坐标、地形和 Portal 状态吻合。
   - 证据：`genmap_load.rs` 599 行逐位回放原版 `gen_mapload.cpp`（el7 原库真值 `gen_mapload.err`），chunk/portal 绑定与 chunk/set 级 A* 探针含双向缝穿越与长路线一次穿越拒绝。证据档 `docs/review/bw10-07-03-server-load-map.md`。
