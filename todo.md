@@ -1407,7 +1407,9 @@
 - [x] **BW-09-07-04 导出并恢复备份**。**验收** 空目标库恢复相同记录。
   - 证据：面在主干（f999e8a `src/backup.rs` 280 行 + `tests/backup.rs` 433 行；export=`pg_dump --no-owner --no-privileges`、restore=`psql --file --set=ON_ERROR_STOP=1` 重放空目标库、缺工具/非零退出均 `DbError::Storage`；`next_allocatable_id`=`pg_get_serial_sequence`+`last_value,is_called` 不消耗读，序列随备份 pg_dump 自带 setval 携带——参照面=LVM 快照+rsync `snapshot_helper.cpp:195-283`，恢复契约与行核对系移植新增）。`an_empty_target_restores_identical_records`：空目标库恢复相同记录逐行核对；`a_re_restore_replaces_the_rows_without_duplicating` 重放替换不重复；`a_missing_target_table_is_a_restore_error` 缺目标表报恢复错；时间戳微秒精度往返+NULL 快照时间两臂。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test backup` = **6 passed; 0 failed**（0.49s）。同项曾三席平行交付 f33e7cf/e4d24e5/f999e8a，主干现势=f999e8a 形，验收按主干面收口。）
-- [ ] **BW-09-07-05 导入 MySQL 实体及账号**。**验收** ID、关系和二进制字段对照。
+- [x] **BW-09-07-05 导入 MySQL 实体及账号**。**验收** ID、关系和二进制字段对照。
+  - 证据：面在主干（fc61d0d bw16-18 初面 + 9d2ebde bw02-mercury 平行交付并入择一，主合并态）。`the_imported_rows_match_the_source_ids_and_binary_fields`：导入行按源 ID、关系与二进制字段逐项对照；`the_imported_accounts_resolve_to_the_same_entities` 账号行解析回同一实体；`a_name_mapped_elsewhere_is_the_contract_duplicate` 同名异密文→`DuplicateAccount` 合同错误；`a_conflicting_slot_fails_and_leaves_the_stored_row` 冲突槽位失败且不覆写已存行。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test import_mysql` = **5 passed; 0 failed**（0.47s）。
 - [ ] **BW-09-07-06 校准导入后的 DBID 分配**。**验收** 新建实体不冲突。
 - [ ] **BW-09-07-07 验证迁移失败与重跑**。**验收** 下次执行不重复导入。
 
