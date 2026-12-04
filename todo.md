@@ -1735,7 +1735,9 @@
 - [x] **BW-13-05-05 验证 launcher**。**验收** 按配置启动同一产品入口。（commit 8e4491a，证据 docs/review/bw13-05-05-launcher-validation.md）
   - `crates/launcher`=`tools/bwlauncher/` 移植（`bigworld://` 协议处理器：`.db` 登记入口、registry 登记安装、launch/<gameID>/<user>/<pass> 查 `.db` 启动该 exe 带凭据；Windows registry/UAC/self-delete 经 Host 缝建模任意平台可测）。验证=语义套件 46 测全绿：验收句逐字测 `the_same_config_launches_the_same_product_entry`（同配置两次启动落点逐字段相等）+协议分发/配置登记/安装面三态/registry 校验/路径布局/self-delete。
   - 边界（已注）：真实 Windows `bigworld://` shell 注册与 UAC 提权随 BW-15-03 复测；本行验收（启动语义）不需要 Windows 宿主。组头「平台矩阵单独列」即此分工。
-- [ ] **BW-13-05-06 核实插件宿主 SDK**。**验收** 每个启用组合有样本或缺口。
+- [x] **BW-13-05-06 核实插件宿主 SDK**。**验收** 每个启用组合有样本或缺口。（commit 1adf803+本席复测，矩阵 `crates/plugin-host/tests/sdk_combinations.rs`，宿主面 docs/review/bw13-06-03-plugin-host.md）
+  - 组合矩阵（SDK 轴=入口对 release `plugin_init`/`plugin_fini` vs debug `plugin_init_d`/`plugin_fini_d` × 宿主动作 load/unload/finish/list × 插件回答 accept/init-veto/fini-veto/缺入口/缺库）：**启用组合全部有样本**——release 对 10 组样本在 `tests/loader.rs`，debug 对 3 组样本（join/fini 释放/拒绝回滚走 debug fini）+缺入口名样本在 `sdk_combinations.rs`；缺口记录=Windows `LoadLibraryW`/`.dll` 面（参考本就 Windows-only，本宿主 `#[cfg(unix)]` dlopen）归 BW-15-03。
+  - 复测（2026-12-05）：plugin-host 14 lib 测+3 矩阵测全绿。
 
 #### BW-13-06 原版编辑器公共库与调试资产
 
@@ -3410,7 +3412,9 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 - [x] **BW-13-05-05 验证 launcher**。**验收** 按配置启动同一产品入口。（commit 8e4491a，证据 docs/review/bw13-05-05-launcher-validation.md）
   - `crates/launcher`=`tools/bwlauncher/` 移植（`bigworld://` 协议处理器：`.db` 登记入口、registry 登记安装、launch/<gameID>/<user>/<pass> 查 `.db` 启动该 exe 带凭据；Windows registry/UAC/self-delete 经 Host 缝建模任意平台可测）。验证=语义套件 46 测全绿：验收句逐字测 `the_same_config_launches_the_same_product_entry`（同配置两次启动落点逐字段相等）+协议分发/配置登记/安装面三态/registry 校验/路径布局/self-delete。
   - 边界（已注）：真实 Windows `bigworld://` shell 注册与 UAC 提权随 BW-15-03 复测；本行验收（启动语义）不需要 Windows 宿主。组头「平台矩阵单独列」即此分工。
-- [ ] **BW-13-05-06 核实插件宿主 SDK**。**验收** 每个启用组合有样本或缺口。
+- [x] **BW-13-05-06 核实插件宿主 SDK**。**验收** 每个启用组合有样本或缺口。（commit 1adf803+本席复测，矩阵 `crates/plugin-host/tests/sdk_combinations.rs`，宿主面 docs/review/bw13-06-03-plugin-host.md）
+  - 组合矩阵（SDK 轴=入口对 release `plugin_init`/`plugin_fini` vs debug `plugin_init_d`/`plugin_fini_d` × 宿主动作 load/unload/finish/list × 插件回答 accept/init-veto/fini-veto/缺入口/缺库）：**启用组合全部有样本**——release 对 10 组样本在 `tests/loader.rs`，debug 对 3 组样本（join/fini 释放/拒绝回滚走 debug fini）+缺入口名样本在 `sdk_combinations.rs`；缺口记录=Windows `LoadLibraryW`/`.dll` 面（参考本就 Windows-only，本宿主 `#[cfg(unix)]` dlopen）归 BW-15-03。
+  - 复测（2026-12-05）：plugin-host 14 lib 测+3 矩阵测全绿。
 
 #### BW-13-06 原版编辑器公共库与调试资产
 
