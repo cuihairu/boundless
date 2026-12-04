@@ -242,6 +242,37 @@ fn installed_flow_dispatches_the_protocol_url() {
     );
 }
 
+/// The acceptance「按配置启动同一产品入口」: two launches through the same
+/// config reach the same product entry — the `.db` file, not call order,
+/// decides the executable.
+#[test]
+fn the_same_config_launches_the_same_product_entry() {
+    let mut host = FlowHost::new();
+    host.install(false);
+    host.put(
+        "c:\\launch\\crab.db",
+        "<root><exePath>c:\\games\\crab.exe</exePath></root>",
+    );
+    host.put("c:\\games\\crab.exe", "");
+
+    w_win_main(
+        &mut host,
+        &args_of("bwlauncher.exe bigworld://launch/crab/user/pass"),
+    );
+    w_win_main(
+        &mut host,
+        &args_of("bwlauncher.exe bigworld://launch/crab/user/pass"),
+    );
+
+    let launched = host.launched.borrow();
+    assert_eq!(launched.len(), 2, "both launches went through");
+    assert_eq!(
+        launched[0], launched[1],
+        "one config, one product entry, every time"
+    );
+    assert_eq!(launched[0].0, "c:\\games\\crab.exe");
+}
+
 #[test]
 fn installed_flow_launches_the_library_on_browse() {
     let mut host = FlowHost::new();
