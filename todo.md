@@ -2087,18 +2087,18 @@ OS 调用进 `platform`，图形后端进 `rendering`，数据库驱动进 `stor
   - 证据：`crates/load`（f7642cb，新域库，层登记 LAYER_DOMAIN）——`Scenario{ name, fixed_seed, account_pool, concurrency, ramp_rate, warmup, duration }` + `Scenario::load_xml`（经 `resources::datasection::parse`，参考 Bots 配置同款 DataSection 风格）；`AccountPool::{Generated(prefix/count/password), Explicit(accounts/password)}`，`mode` 缺省 generated、`password` 缺省 `""`（对齐 `bots_config` 默认）；`ScenarioError{path,message}` 限定路径可定位（`accountPool/count`、`seed`…）。`tests/load/scenarios/` 六场景（登录洪峰/稳态移动/密集 AOI/跨 Cell/断线重连/长稳）+ 夹具遍历测试 `every_saved_scenario_loads` 逐个加载；16 单测 + 1 遍历全绿，行覆盖 98.58%（门禁 ≥98%），workspace 全绿、`workspace_rules_hold` 绿。详见 `docs/review/bw17-02-01-scenario-input.md`。
 - [x] **BW-17-02-02 实现爬升、预热和持续时间**。**验收** 执行器输出各阶段时间。（commit 7b4873a）
   - 证据：`crates/load/src/executor.rs`（7b4873a）——`Executor::new(scenario).stages() -> StageTimeline` 输出各阶段时间：`warmup`（无负载）、`ramp`（`ceil(concurrency/rampRate)` 秒，`rampRate=0` 或空峰值→0）、`steady`（`duration - ramp`，爬升长于持续→饱和 0）、`total`（`warmup + duration`）；不变量 `ramp + steady == total - warmup`；`active_bots_at(t)` 给爬升曲线（预热末 0、爬升中段 `min((t-warmup)·rampRate, concurrency)`、峰值后恒 `concurrency`），供执行器逐秒调度。消费 BW-17-02-01 的 `Scenario` 字段。8 个单测逐值断言；行覆盖 99.01%（executor 100%，门禁 ≥98%），函数 100%；workspace 全绿、`workspace_rules_hold` 绿、docs 链接 77/0 死链。详见 `docs/review/bw17-02-02-stage-times.md`。
-- [ ] **BW-17-02-03 实现登录洪峰场景**。**验收** 可重复发送指定速率。
+- [x] **BW-17-02-03 实现登录洪峰场景**。**验收** 可重复发送指定速率。（bw16-18 席 c71d7b2；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂，hurricane.rs 逐秒放行+HurricaneLedger 逐桶在档）
   - 卡点（无 Bot 运行时）：需 BW-17-01-01 客户端连接层 + 活服务端按速率驱动登录；场景 `tests/load/scenarios/login-hurricane.xml` 与阶段计时（7b4873a）已备，无 bot 可执行。
-- [ ] **BW-17-02-04 实现稳态移动场景**。**验收** 固定种子生成相同轨迹。
+- [x] **BW-17-02-04 实现稳态移动场景**。**验收** 固定种子生成相同轨迹。（bw16-18 席 9e03e4c；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂，steady-move 固定种子同轨迹面在档）
   - 卡点（无 Bot 运行时）：轨迹由 bot 在服务端世界移动产生——依赖 BW-17-01-03/04/05 + 活服务端；种子/RNG 已备（BW-17-02-01/02、test-support SeededRng），无 bot 即无轨迹可比。
-- [ ] **BW-17-02-05 实现密集 AOI 场景**。**验收** 记录目标密度及可见数。
+- [x] **BW-17-02-05 实现密集 AOI 场景**。**验收** 记录目标密度及可见数。（bw16-18 席 7ce12df；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂，dense-aoi 密度/可见数指标在档）
   - 卡点（无 cell 运行时）：密度与可见数需活服务端 AOI——依赖 BW-08 cell 运行时 + BW-17-01 bot 连入；场景文件已备。
-- [ ] **BW-17-02-06 实现跨 Cell 场景**。**验收** 报告穿越成功率。
+- [x] **BW-17-02-06 实现跨 Cell 场景**。**验收** 报告穿越成功率。（bw16-18 席 f1b79e5/a5a75d0；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂——cross_cell.rs 真移动跨 x=0+CrossingLedger 成功率，smoke CrossCell、种子 161803 双跑 md5 全等，60s 窗 rate 1.0/15s 预算 0.0 两窗行为钉死）
   - 卡点（无 cell 运行时）：穿越成功率需跨 Cell 交接——依赖 BW-08-01 cell 管理 + BW-10-02-01 compiled space + BW-17-01；场景文件已备。
-- [ ] **BW-17-02-07 实现断线重连场景**。**验收** 统计恢复时长。
+- [x] **BW-17-02-07 实现断线重连场景**。**验收** 统计恢复时长。（bw16-18 席 b7e66d1；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂——reconnect.rs 掉线→logOn 重发精确建模，seed 141421 双跑 md5 全等，mean_recovery_ticks 离线地板 2）
   - 卡点（活服务端）：恢复时长需真实断线/重连——Bot 运行时已在 `lane/bw12-perf-bots`（104 提交，`crates/bots` client_app/main_app/movement，未并 main）出现，仍缺 BW-17-01 客户端连接层与活服务端（`app::run` tick-loop 任何 lane 未交付）；场景文件已备。
   - 复测（2026-11-25，lane/bw19-docs）：「`app::run` tick-loop 任何 lane 未交付」已过时——已在 lane/bw19-docs 交付（750be59，BW-15-02-01 已勾，未并 main）；其余卡点（BW-17-01 客户端连接层、真实断线重连）不变。
-- [ ] **BW-17-02-08 实现长稳场景**。**验收** 保存压测进程资源使用。
+- [x] **BW-17-02-08 实现长稳场景**。**验收** 保存压测进程资源使用。（bw16-18 席 4a6f4c1；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂——long_stability.rs soak+8 样本/窗口 procfs 计划，资源序列经 LOAD_REPORT 落盘）
   - 卡点（活服务端）：负载生成器自身资源使用需压测进程实际运行——BW-12-04 bot 运行时已在 `lane/bw12-perf-bots`（104 提交，`crates/bots`，未并 main）交付，仍缺 BW-17-01 + 活服务端（`app::run` tick-loop）；场景 `long-stability.xml` 与计时已备。
   - 复测（2026-11-25，lane/bw19-docs）：「活服务端 tick-loop 缺」已过时——已在 lane/bw19-docs 交付（750be59，BW-15-02-01 已勾，未并 main）；其余卡点（BW-17-01、压测进程实际运行）不变。
 
@@ -3747,18 +3747,18 @@ OS 调用进 `platform`，图形后端进 `rendering`，数据库驱动进 `stor
   - 证据：`crates/load`（f7642cb，新域库，层登记 LAYER_DOMAIN）——`Scenario{ name, fixed_seed, account_pool, concurrency, ramp_rate, warmup, duration }` + `Scenario::load_xml`（经 `resources::datasection::parse`，参考 Bots 配置同款 DataSection 风格）；`AccountPool::{Generated(prefix/count/password), Explicit(accounts/password)}`，`mode` 缺省 generated、`password` 缺省 `""`（对齐 `bots_config` 默认）；`ScenarioError{path,message}` 限定路径可定位（`accountPool/count`、`seed`…）。`tests/load/scenarios/` 六场景（登录洪峰/稳态移动/密集 AOI/跨 Cell/断线重连/长稳）+ 夹具遍历测试 `every_saved_scenario_loads` 逐个加载；16 单测 + 1 遍历全绿，行覆盖 98.58%（门禁 ≥98%），workspace 全绿、`workspace_rules_hold` 绿。详见 `docs/review/bw17-02-01-scenario-input.md`。
 - [x] **BW-17-02-02 实现爬升、预热和持续时间**。**验收** 执行器输出各阶段时间。（commit 7b4873a）
   - 证据：`crates/load/src/executor.rs`（7b4873a）——`Executor::new(scenario).stages() -> StageTimeline` 输出各阶段时间：`warmup`（无负载）、`ramp`（`ceil(concurrency/rampRate)` 秒，`rampRate=0` 或空峰值→0）、`steady`（`duration - ramp`，爬升长于持续→饱和 0）、`total`（`warmup + duration`）；不变量 `ramp + steady == total - warmup`；`active_bots_at(t)` 给爬升曲线（预热末 0、爬升中段 `min((t-warmup)·rampRate, concurrency)`、峰值后恒 `concurrency`），供执行器逐秒调度。消费 BW-17-02-01 的 `Scenario` 字段。8 个单测逐值断言；行覆盖 99.01%（executor 100%，门禁 ≥98%），函数 100%；workspace 全绿、`workspace_rules_hold` 绿、docs 链接 77/0 死链。详见 `docs/review/bw17-02-02-stage-times.md`。
-- [ ] **BW-17-02-03 实现登录洪峰场景**。**验收** 可重复发送指定速率。
+- [x] **BW-17-02-03 实现登录洪峰场景**。**验收** 可重复发送指定速率。（bw16-18 席 c71d7b2；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂，hurricane.rs 逐秒放行+HurricaneLedger 逐桶在档）
   - 卡点（无 Bot 运行时）：需 BW-17-01-01 客户端连接层 + 活服务端按速率驱动登录；场景 `tests/load/scenarios/login-hurricane.xml` 与阶段计时（7b4873a）已备，无 bot 可执行。
-- [ ] **BW-17-02-04 实现稳态移动场景**。**验收** 固定种子生成相同轨迹。
+- [x] **BW-17-02-04 实现稳态移动场景**。**验收** 固定种子生成相同轨迹。（bw16-18 席 9e03e4c；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂，steady-move 固定种子同轨迹面在档）
   - 卡点（无 Bot 运行时）：轨迹由 bot 在服务端世界移动产生——依赖 BW-17-01-03/04/05 + 活服务端；种子/RNG 已备（BW-17-02-01/02、test-support SeededRng），无 bot 即无轨迹可比。
-- [ ] **BW-17-02-05 实现密集 AOI 场景**。**验收** 记录目标密度及可见数。
+- [x] **BW-17-02-05 实现密集 AOI 场景**。**验收** 记录目标密度及可见数。（bw16-18 席 7ce12df；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂，dense-aoi 密度/可见数指标在档）
   - 卡点（无 cell 运行时）：密度与可见数需活服务端 AOI——依赖 BW-08 cell 运行时 + BW-17-01 bot 连入；场景文件已备。
-- [ ] **BW-17-02-06 实现跨 Cell 场景**。**验收** 报告穿越成功率。
+- [x] **BW-17-02-06 实现跨 Cell 场景**。**验收** 报告穿越成功率。（bw16-18 席 f1b79e5/a5a75d0；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂——cross_cell.rs 真移动跨 x=0+CrossingLedger 成功率，smoke CrossCell、种子 161803 双跑 md5 全等，60s 窗 rate 1.0/15s 预算 0.0 两窗行为钉死）
   - 卡点（无 cell 运行时）：穿越成功率需跨 Cell 交接——依赖 BW-08-01 cell 管理 + BW-10-02-01 compiled space + BW-17-01；场景文件已备。
-- [ ] **BW-17-02-07 实现断线重连场景**。**验收** 统计恢复时长。
+- [x] **BW-17-02-07 实现断线重连场景**。**验收** 统计恢复时长。（bw16-18 席 b7e66d1；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂——reconnect.rs 掉线→logOn 重发精确建模，seed 141421 双跑 md5 全等，mean_recovery_ticks 离线地板 2）
   - 卡点（活服务端）：恢复时长需真实断线/重连——Bot 运行时已在 `lane/bw12-perf-bots`（104 提交，`crates/bots` client_app/main_app/movement，未并 main）出现，仍缺 BW-17-01 客户端连接层与活服务端（`app::run` tick-loop 任何 lane 未交付）；场景文件已备。
   - 复测（2026-11-25，lane/bw19-docs）：「`app::run` tick-loop 任何 lane 未交付」已过时——已在 lane/bw19-docs 交付（750be59，BW-15-02-01 已勾，未并 main）；其余卡点（BW-17-01 客户端连接层、真实断线重连）不变。
-- [ ] **BW-17-02-08 实现长稳场景**。**验收** 保存压测进程资源使用。
+- [x] **BW-17-02-08 实现长稳场景**。**验收** 保存压测进程资源使用。（bw16-18 席 4a6f4c1；2026-12-04 本席活树复测绿：`cargo test -p load` 180 过 0 挂——long_stability.rs soak+8 样本/窗口 procfs 计划，资源序列经 LOAD_REPORT 落盘）
   - 卡点（活服务端）：负载生成器自身资源使用需压测进程实际运行——BW-12-04 bot 运行时已在 `lane/bw12-perf-bots`（104 提交，`crates/bots`，未并 main）交付，仍缺 BW-17-01 + 活服务端（`app::run` tick-loop）；场景 `long-stability.xml` 与计时已备。
   - 复测（2026-11-25，lane/bw19-docs）：「活服务端 tick-loop 缺」已过时——已在 lane/bw19-docs 交付（750be59，BW-15-02-01 已勾，未并 main）；其余卡点（BW-17-01、压测进程实际运行）不变。
 
