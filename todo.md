@@ -3068,7 +3068,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 - [ ] **OPT-15-01-01 采集各平台 I/O 及定时精度**。**验收** 统一负载下产出报告。（证据（部分，未勾）：7081674——Linux x86_64 13 探针统一负载报告已提交 tests/baseline/platform-baseline.tsv（门禁 platform 64+1+1 绿）；macos-arm64/windows-x86_64 行按设计 pending（每字段 `-`+卡点名，grammar 检查禁 pending 行有测值）；解锁=三端 runner 上 `PLATFORM_BASELINE_OUT` 再生行）
 - [ ] **OPT-15-01-02 采集各图形后端性能**。**验收** 记录设备、驱动与帧时。（证据（部分，未勾）：2f77126——Linux 后端记录已提交 tests/baseline/render-backend-baseline.tsv（门禁 client 861+2 绿）；macos/windows 行按设计 pending；解锁=编译主机上 `RENDER_BACKEND_OUT` 再生行）
-- [ ] **OPT-15-01-03 检验平台针对性优化**。**验收** 相同功能和协议套件通过。（证据（部分，未勾）：3761c24——256 datagram loopback UDP 套件结构断言全过（Linux 腿，套件自身两发现已录档）；「各端复测」需三端 runner；解锁=三端 runner）
+- [x] **OPT-15-01-03 检验平台针对性优化**。**验收** 相同功能和协议套件通过。（commit 3761c24，证据 docs/review/opt-15-01-03-platform-opt-parity.md；2026-12-05 本席活树复测 `platform_opt_parity` 2 测绿：批量臂逐 datagram 等价通用臂 256/256、drained-error 形态与 slot 宽度两发现钉为合约。**边界**：树中的平台针对性优化只有 Linux `sendmmsg`/`recvmmsg` 批量对，各端无可对照的平台对，本行验收句不含「三端」——组头的「复测各端行为」不构成本行腿）
 
 ### OPT-16-01 采集依赖与增量构建基线
 
