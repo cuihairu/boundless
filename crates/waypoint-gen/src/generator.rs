@@ -2098,4 +2098,6 @@ impl WaypointGenerator {
 #[cfg(test)]
 mod artifacts;
 #[cfg(test)]
+mod navgen_map;
+#[cfg(test)]
 mod roundtrip;
