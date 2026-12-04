@@ -2855,7 +2855,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 - [x] **OPT-01-01-01 测量基础运行时**。**验收** 保存 Tick、分配数和加载峰值基线。
   - 证据：面在主干（6b6cc9c `crates/foundation/tests/alloc_counts.rs` + `crates/server-runtime/tests/alloc_counts.rs` 计数全局分配器 thread-local 追踪，11 行基线夹具与时序表逐形对应；e9c0a52 criterion 时序表 docs/perf-baseline-2026-11-24.md；历史勾账 a2acf30/22131ed）。同模式被 chunk 地图基线复用（37ec32a map_load_baseline 冷启动分配计数+VmRSS 包夹，2 测绿）。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p foundation --test alloc_counts` = **10 passed; 0 failed**；`cargo test -p server-runtime --test alloc_counts` = **2 passed; 0 failed**；`cargo test -p chunk --test map_load_baseline` = **2 passed; 0 failed**。
-- [ ] **OPT-01-01-02 优化时钟和任务调度**。**验收** 对比 Tick 尾延迟并复跑时序夹具。
+- [x] **OPT-01-01-02 优化时钟和任务调度**。**验收** 对比 Tick 尾延迟并复跑时序夹具。（交付 `8e17603`（time_queue.rs 两借窗预回调簿记+tick.rs Updatables 指针键 hasher），docs/perf-baseline-2026-11-24.md OPT-01-01-02 节；2026-12-04 本席活树复测绿：foundation time_queue 35 过、server-runtime tick 97 过 0 挂、updatables 2 过；A/B 噪声地板与借窗减半证据见原证据页）
 - [x] **OPT-01-01-03 优化分配和资源缓存**。**验收** 对比分配次数及加载峰值并复跑失效夹具。
   - 证据：面在主干（ebbde2b 交付：`crates/resources/src/data_section_cache.rs` 槽位 arena 整数双向链稳态 relink 零分配 + `crates/foundation/src/stream.rs` BinaryStream 64 字节预留（参照 MemoryOStream 默认 64）；e478d90 `tests/data_section_cache_alloc.rs`；历史勾账 a2acf30/ae4e258）。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p resources --test data_section_cache_alloc` = **3 passed; 0 failed**。
@@ -2917,7 +2917,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 - [ ] **OPT-05-01-01 录制负载热点和故障基线**。**验收** 记录分配、回收与恢复窗口。
 - [ ] **OPT-05-01-02 调优负载上报与拆并**。**验收** 比较固定场景的调度效果。
-- [ ] **OPT-05-01-03 复跑迁移、关服和混部**。**验收** 实体和进程状态正确。
+- [x] **OPT-05-01-03 复跑迁移、关服和混部**。**验收** 实体和进程状态正确。（交付 `51bf749`（lane/bw15-platform fd21b51 并 main），lifecycle_scenario 6 测+迁移/关服面在树；2026-12-04 本席活树复测绿：server-runtime `-- migrat offload teleport` 79 过、`-- shutdown mixed` 44 过、lifecycle_scenario 6 过、`--test el7_mixed_deploy --ignored` 1 过（5.05s，EL7 真二进制混跑））
 
 ### OPT-06-01 登录与资源下载基线
 
