@@ -1375,7 +1375,9 @@
 - [x] **BW-09-06-06 提交 PostgreSQL 事务**。**验收** 已提交的实体更新可从另一连接读回。
   - 证据：面在主干（4cb0574 `store.rs` 事务腿 +69 行 + `tests/transaction.rs` 304 行；参照 `transaction.cpp:15-23` `START TRANSACTION`/inTransaction 旗标：begin 后才开、commit 后一次发布给其他连接）。`a_committed_write_reads_back_from_another_connection`：begin 后写入对第二连接不可见（未提交读不到）→ `commit()` → 独立连接读回同一行。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test transaction` = **5 passed; 0 failed**（0.42s）。
-- [ ] **BW-09-06-07 回滚 PostgreSQL 事务**。**验收** 写入中途返回错误时，实体和关联记录从独立连接读出旧值。
+- [x] **BW-09-06-07 回滚 PostgreSQL 事务**。**验收** 写入中途返回错误时，实体和关联记录从独立连接读出旧值。
+  - 证据：面在主干（4cb0574 `store.rs` `rollback()`（参照 `MySqlTransaction` 析构不 `commit()` 时丢弃）+ `tests/transaction.rs`）。`a_failed_write_rolls_back_and_the_old_values_survive`：旧值先提交 → begin → 写入 → `rollback()` → 独立连接读出的行/关联记录=旧值；`a_clean_rollback_keeps_the_old_values` 同口径；无开启事务/双重 begin 的拒绝臂=`the_transaction_flags_follow_the_reference`+`the_refusals_are_storage_errors`（均 `DbError::Storage`）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test transaction` = **5 passed; 0 failed**（0.42s）。
 - [ ] **BW-09-06-08 处理 PostgreSQL 并发写冲突**。**验收** 两个写入同一实体的请求按存储契约返回结果，重试后没有重复记录。
 - [ ] **BW-09-06-09 实现断链恢复**。**验收** 数据库恢复后新请求成功。
 - [ ] **BW-09-06-10 验证账号重登**。**验收** 会话状态与 MySQL 基准相符。
