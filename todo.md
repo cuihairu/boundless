@@ -1381,7 +1381,9 @@
 - [x] **BW-09-06-08 处理 PostgreSQL 并发写冲突**。**验收** 两个写入同一实体的请求按存储契约返回结果，重试后没有重复记录。
   - 证据：面在主干（da0db16 `tests/concurrent_write.rs` 235 行；参照 `put_entity_task.cpp:93-97` 唯一键序列化胜者+败者合同错误）。`two_racing_writes_answer_the_contract_and_a_retry_leaves_no_duplicate`：两连接过 barrier 真并发写同一实体——一个胜出、一个收 `DbError` 合同错误，重试后表内仍一行无重复；`two_racing_updates_serialize_onto_one_row` 更新竞争串行到单行。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test concurrent_write` = **2 passed; 0 failed**（0.86s）。
-- [ ] **BW-09-06-09 实现断链恢复**。**验收** 数据库恢复后新请求成功。
+- [x] **BW-09-06-09 实现断链恢复**。**验收** 数据库恢复后新请求成功。
+  - 证据：面在主干（d251cee `store.rs` 断链面 +203 行 + `tests/connection_recovery.rs` 337 行；33757c7 把全部十六语句收进 `run_with_reconnect` 漏斗——参照 `wrapper.hpp:111` `connectInfo_` 保连接串、断链后普通重连恢复）。`a_dropped_session_recovers_and_the_data_is_intact`：`pg_terminate_backend` 杀掉本连接服务端会话（等价服务端重启掉线）→ 下一请求失败 → `reconnect()` → 同样请求成功且库中数据完好；`a_reconnect_reports_the_database_being_unreachable`：库不在线时重连如实报错。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test connection_recovery` = **2 passed; 0 failed**（0.16s）。
 - [ ] **BW-09-06-10 验证账号重登**。**验收** 会话状态与 MySQL 基准相符。
 - [ ] **BW-09-06-11 对接 auto-load 与 SQLite 归档**。**验收** 重启恢复对应实体。
 
