@@ -2922,10 +2922,18 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 优化连接池、查询合并、写入批次和二级库整合。MySQL 与 PostgreSQL 各自使用同一数据集比较优化前后的时延和吞吐，复跑事务、重试与恢复。
 
-- [ ] **OPT-09-01-01 分别采集 MySQL 与 PostgreSQL 基线**。**验收** 使用同一数据集。
-- [ ] **OPT-09-01-02 评估连接池及查询合并**。**验收** 报告各后端延迟和吞吐。
-- [ ] **OPT-09-01-03 评估写批次与归档整合**。**验收** 报告提交和恢复时长。
-- [ ] **OPT-09-01-04 复跑事务、重试与恢复**。**验收** 数据一致。
+- [x] **OPT-09-01-01 分别采集 MySQL 与 PostgreSQL 基线**。**验收** 使用同一数据集。
+  - 证据：面在主干（e59ca31 `tests/store_baseline.rs` 553 行 + `docs/review/opt-09-01-01-store-baseline.md`；同一 512 行确定性语料过两存储面——MySQL 照参考 `tbl_<T>`+`sm_*`+`REPLACE INTO` 布局、PostgreSQL 走存储契约）。`the_same_dataset_runs_on_mysql_and_postgres`：双后端读回同一数据集同行；4 fixtures 钉语料确定性/schema 对齐/嵌套列 JSON 往返/DDL 对参考布局。MySQL 面 2026-12-04 本席实测走 `BOUNDLESS_MYSQL_URL` 本机 MariaDB 11.8。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test store_baseline` = **6 passed; 0 failed**（12.42s）。
+- [x] **OPT-09-01-02 评估连接池及查询合并**。**验收** 报告各后端延迟和吞吐。
+  - 证据：面在主干（04f5d37 `tests/store_pool_candidates.rs` 737 行 + `docs/review/opt-09-01-02-store-pool.md`；9dda748 `pool_merge_eval.rs` 池/查询合并形评估；参照 `numConnections_` 默认 5 长连会话 + `prepareSQL()` 语句模板复用）。`the_pool_and_statement_candidates_run_on_the_same_dataset`：01-01 冻结语料上池化/语句预备两候选延迟与吞吐照录（数字记录不钉死、正确性钉死）；fixtures 钉池默认数=参考值、语句形覆盖每列、语料与 01-01 同源。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test store_pool_candidates` = **4 passed; 0 failed**（17.20s）。
+- [x] **OPT-09-01-03 评估写批次与归档整合**。**验收** 报告提交和恢复时长。
+  - 证据：面在主干（8b1fb8a `tests/store_commit_candidates.rs` 353 行 + `docs/review/opt-09-01-03-store-commit.md`；01d391c `archive_batch_eval.rs` 写批/归档往返评估）。`the_commit_and_archive_candidates_run_on_the_same_dataset`：冻结 512 行语料上 per-row/per-64/单事务三提交形与归档恢复时长照录（参照 BaseApp 事务每归档周期一 COMMIT + `ConsolidateDBsApp` 单事务清二级库）；`the_batch_size_is_a_candidate_knob` 钉批大小为候选旋钮。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test store_commit_candidates` = **3 passed; 0 failed**（23.43s）。
+- [x] **OPT-09-01-04 复跑事务、重试与恢复**。**验收** 数据一致。
+  - 证据：面在主干（4d76e35 `tests/store_recovery.rs`；参照 `tasks/background_task.cpp:51-100` `doBackgroundTask` 锁失败回滚重试/断链追逐/完成回调恰一次，端口面=`db::retry`+`PostgresStorage` 重连腿）。`the_transaction_retry_and_recovery_scenarios_keep_the_dataset_consistent`：01-01 语料过事务/重试/恢复全场景后**数据集保持一致**逐行断言；`the_batch_size_divides_the_corpus` 钉批切分。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test store_recovery` = **3 passed; 0 failed**（32.20s）。
 
 ### OPT-10-01 地图加载和查询基线
 
