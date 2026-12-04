@@ -2995,6 +2995,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 - [x] **OPT-10-01-04 复跑地图结果**。**验收** 路径点和碰撞结果满足原版夹具。
   - 证据：面在主干（eb163d4 `crates/client/tests/map_rerun_fixtures.rs` 双腿复跑=路径五条 XPATH 探针对走缓存步进面逐跳钉真相链有序子序列+终点恒等（ACROSS/RAMP/AROUND/SEAM）、碰撞 chunk_space 夹具 slab 全等；证据页 docs/review/opt-10-01-04-map-rerun-fixtures.md；历史勾账 76f33f0/8fb88df/35e472e）。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p client --test map_rerun_fixtures` = **2 passed; 0 failed**。
+  - 本批勾行 commit（逐行独立证据；同波代码面恢复）：OPT-01-01-01/OPT-01-01-03/OPT-02-01-01..03/OPT-03-01-01..03/OPT-04-01-01..04/OPT-06-01-01..04/OPT-10-01-01..04 二十行同批勾推 **`0db9bf2`**，孤儿面恢复 **`3a329f1`**。CI run **47288344212**（tip `0db9bf2`，`completed/success`）。**注：main 直推的 lane 选择按 `merge-base(origin/main,HEAD)` 取基准，而 push 事件 checkout 后 origin/main 已等于 HEAD，diff 恒空 → 除 toolchain 外二十作业恒 skip（本仓 main push 既有假绿结构，近五个 run 同形），真实把关=本席活树实测 + workspace 全目标 `cargo check` 全绿。**
 
 ### OPT-11-01 三端固定镜头基线
 
