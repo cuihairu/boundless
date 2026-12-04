@@ -2985,8 +2985,12 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 - [ ] **OPT-13-01-01 记录冷构建、增量与编辑器加载**。**验收** 形成固定资产基线。
 - [ ] **OPT-13-01-02 评估缓存与并发转换**。**验收** 比较冷/热耗时。
-- [ ] **OPT-13-01-03 优化地图载入**。**验收** 比较编辑等待时间。
-- [ ] **OPT-13-01-04 复核资产哈希和格式**。**验收** 可复现且原版可读。
+- [x] **OPT-13-01-03 优化地图载入**。**验收** 比较编辑等待时间。
+  - 证据：面在主干（两面互补并存：4330bd7 `asset-pipeline/tests/map_load_baseline.rs`——真 4×4 空间 settings/一次载入/重开/缓存复用/四线程五账，裁定=留解码图像+按 chunk 并行；827ed8e `chunk/tests/editor_map_load_opt.rs`——编辑器开关空间手势走 `ChunkSpace::load_and_bind`，裸 read+parse vs 段缓存两 resolver 对照）。`the_map_load_baseline_compares` 管线面五账对照；`the_section_cache_cuts_the_editor_map_wait_without_changing_the_map`+`the_editor_map_wait_reruns_to_the_same_ledger` 编辑等待缩短且账本可复跑、地图不变。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p asset-pipeline --test map_load_baseline` = **1 passed; 0 failed**（0.05s）；`cargo test -p chunk --test editor_map_load_opt` = **2 passed; 0 failed**（0.11s）。历史勾行 7330a8d 经重写回卷，本次为回补。
+- [x] **OPT-13-01-04 复核资产哈希和格式**。**验收** 可复现且原版可读。
+  - 证据：面在主干（bb45885 `tests/asset_format_recheck.rs`）。`the_asset_hashes_and_formats_recheck`：hash 向量（bytes 4096/str/i64/u64/FNV fold）8/8 同且顺序敏感；真 24bpp TGA→DDS 10 字段原版可读+pixel-exact 回读；zip 三成员原版 `ZipFileSystem` 逐字节回读（整包 digest 因内嵌时间戳不声称稳定，只在内容 hash 与解码像素上声称可复现）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p asset-pipeline --test asset_format_recheck` = **1 passed; 0 failed**（0.01s）。历史勾行 f7a7823 经重写回卷，本次为回补。
 
 ### OPT-14-01 发布包尺寸及首次运行
 
@@ -3008,17 +3012,29 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 根据第一轮依赖图调整过重或高度耦合的 crate，比较增量编译耗时，保留接口和安装路径兼容。
 
-- [ ] **OPT-16-01-01 采集依赖与增量构建基线**。**验收** 定位重编源及耗时。
-- [ ] **OPT-16-01-02 评估拆分高耦合模块**。**验收** 同修改前后重编耗时可比。
-- [ ] **OPT-16-01-03 复跑加载和安装路径**。**验收** 外部接口与产物兼容。
+- [x] **OPT-16-01-01 采集依赖与增量构建基线**。**验收** 定位重编源及耗时。
+  - 证据：面在主干（d4b764e `tests/dependency_rebuild_baseline.rs` + `fixtures/dep-graph/` 图捕获）。`the_dependency_and_rebuild_baseline_locates_sources`：cargo metadata 捕获 crate 内部图→reverse closure fan-out 定位重编源（foundation 24/29、resources 14、physics 8……），touch 实测重编集合=图预测集合。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p asset-pipeline --test dependency_rebuild_baseline` = **1 passed; 0 failed**（0.00s）。历史勾行 60fbca9 经重写回卷，本次为回补。
+- [x] **OPT-16-01-02 评估拆分高耦合模块**。**验收** 同修改前后重编耗时可比。
+  - 证据：面在主干（0ddb5e0 `tests/split_evaluation.rs` + `fixtures/dep-graph/split-*`）。`the_time_queue_split_cuts_the_rebuild_fan_out`：disposable 副本实测 `time_queue`→`time-queue` 拆分——fan-out 24→6，同盘同命令 warm 对比前后重编耗时可比（裁定：scope 大赢 wall 赢小，模式留给更重 foundation 模块）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p asset-pipeline --test split_evaluation` = **1 passed; 0 failed**（0.00s）。历史勾行 7ff40ee 经重写回卷，本次为回补。
+- [x] **OPT-16-01-03 复跑加载和安装路径**。**验收** 外部接口与产物兼容。
+  - 证据：面在主干（5e99e3a `tests/install_path_recheck.rs` + `fixtures/install-recheck/`）。`the_load_and_install_paths_stay_compatible`：scratch 根 `bw.xml`→`res_packer::convert` 走 BwResource 入口，产物与 EL7 `bw.packed` 177 字节逐字节同；回读 0 mismatch、再打包幂等、typed 抽查+接口面两条 message-exact 失败串。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p asset-pipeline --test install_path_recheck` = **1 passed; 0 failed**（0.00s）。历史勾行 4e0ac5f 经重写回卷，本次为回补。
 
 ### OPT-23-01 关闭及开启采集的长稳基线
 
 比较长稳压测中开启与关闭采集时的 CPU、内存、tick 尾延迟和丢失记录，优化采集和导出开销。
 
-- [ ] **OPT-23-01-01 测量关闭及开启采集的长稳基线**。**验收** 留存 CPU、RSS、Tick 及丢事件数。
-- [ ] **OPT-23-01-02 评估采集缓冲和导出**。**验收** 按同场景报告开销变化。
-- [ ] **OPT-23-01-03 回归采集完整性**。**验收** 预期序列、取消及溢出统计正确。
+- [x] **OPT-23-01-01 测量关闭及开启采集的长稳基线**。**验收** 留存 CPU、RSS、Tick 及丢事件数。
+  - 证据：面在主干（5bb641c `profiler/tests/long_stability_collection.rs` + `fixtures/long-stability/`；历史勾行 2876a80 经重写回卷）。`the_collection_off_and_on_long_runs_preserve_their_costs`：关/开采集两腿长跑账本照录——tick 2.10×、entry 2.09×，RSS 两侧零增长（双缓冲池 init 预分配）、丢事件/帧号/watermark 全留档。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p profiler --test long_stability_collection` = **1 passed; 0 failed**（0.01s）。
+- [x] **OPT-23-01-02 评估采集缓冲和导出**。**验收** 按同场景报告开销变化。
+  - 证据：面在主干（98bec50 `profiler/tests/buffer_export_evaluation.rs` + `fixtures/buffer-export/`；历史勾行 dd07d11 经重写回卷）。`the_buffer_and_export_overheads_report_on_one_scenario`：同场景三预算（256/40/10 slot）generous/exact 丢 0、tight 丢账+watermark 钉死；导出腿 dump Chrome-trace 段耗时 vs tail 照录。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p profiler --test buffer_export_evaluation` = **1 passed; 0 failed**（0.01s）。
+- [x] **OPT-23-01-03 回归采集完整性**。**验收** 预期序列、取消及溢出统计正确。
+  - 证据：面在主干（28c1da9 `profiler/tests/collection_integrity_regression.rs` + `fixtures/collection-regression/`；历史勾行 945796f 经重写回卷）。`the_collection_sequence_cancellation_and_overflow_stats_hold`：跨线程混合事件逐字段复放、enable(false) 清在途、remove_thread 帧末生效、4-slot clamp 丢账+watermark、深栈留 64 全回归。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p profiler --test collection_integrity_regression` = **1 passed; 0 failed**（0.00s）。
 
 ### OPT-26-01 固定事件回放并采集查询基线
 
