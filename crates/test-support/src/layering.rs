@@ -40,12 +40,10 @@ pub fn layer_of(crate_name: &str) -> Option<Layer> {
     match crate_name {
         "foundation" => Some(LAYER_FOUNDATION),
         "platform" => Some(LAYER_PLATFORM),
-        "contracts" | "entitydef" | "mercury" | "connection" | "python-host" | "resources" | "db"
-        | "db-postgres" | "asset-pipeline" | "plugin-host" | "chunk" | "load"
+        "contracts" | "entitydef" | "mercury" | "connection" | "python-host" | "resources"
+        | "db" | "db-postgres" | "asset-pipeline" | "plugin-host" | "chunk" | "load"
         | "compiled-space" | "physics" | "watcher" | "scene" | "waypoint" | "waypoint-gen"
-        | "terrain" | "profiler" | "launcher" | "profile" | "entitydef-lsp" => {
-            Some(LAYER_DOMAIN)
-        }
+        | "terrain" | "profiler" | "launcher" | "profile" | "entitydef-lsp" => Some(LAYER_DOMAIN),
         "server-runtime" | "client" => Some(LAYER_ROLE_RUNTIME),
         "boundless-server" | "bots" | "boundless-client" | "boundless-editor" | "test-support" => {
             Some(LAYER_APPLICATION)
