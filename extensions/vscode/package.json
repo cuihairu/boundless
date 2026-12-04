@@ -2,7 +2,7 @@
   "name": "boundless-vscode",
   "displayName": "Boundless",
   "description": "Entity definition language support, cluster tasks and documentation access for Boundless workspaces.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "license": "LGPL-3.0-or-later",
   "publisher": "boundless",
   "private": true,

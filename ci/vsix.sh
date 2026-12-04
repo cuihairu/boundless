@@ -171,6 +171,14 @@ run_all() {
     local version commit vsix
     version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(cur_ext)/package.json" | head -1)"
     [ -n "$version" ] || version=untagged
+    # The artifact stamp must carry the workspace version -- the checksums
+    # gate compares the stamp in the file name against the header's
+    # workspace version, so a drifting extension version is caught here, at
+    # the stamp with a named pair, rather than downstream as MISSTAMPED.
+    if [ "$version" != "$(ci_version)" ]; then
+        ci_fail vsix-version "extension version $version != workspace $(ci_version)"
+        return 1
+    fi
     commit="$(ci_git_sha)"
     if ! vsix="$(package_extension "$version" "$commit")"; then
         ci_fail vsix-package "packaging failed"
