@@ -1404,7 +1404,9 @@
 - [x] **BW-09-07-03 应用 schema 更新**。**验收** 旧样本升级后可读。
   - 证据：面在主干（9aacde0 `src/upgrade.rs` 145 行 + `tests/upgrade.rs` 184 行；plan 由 dry_run 复用、apply 逐句执行，旧行全留）。`an_old_sample_upgrades_and_stays_readable`：旧样本库升级后实体行原样可读；`a_missing_table_plans_a_create` 缺表拟建；`an_unchanged_table_plans_nothing` 已齐拟零。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test upgrade` = **3 passed; 0 failed**（0.13s）。
-- [ ] **BW-09-07-04 导出并恢复备份**。**验收** 空目标库恢复相同记录。
+- [x] **BW-09-07-04 导出并恢复备份**。**验收** 空目标库恢复相同记录。
+  - 证据：面在主干（f999e8a `src/backup.rs` 280 行 + `tests/backup.rs` 433 行；export=`pg_dump --no-owner --no-privileges`、restore=`psql --file --set=ON_ERROR_STOP=1` 重放空目标库、缺工具/非零退出均 `DbError::Storage`；`next_allocatable_id`=`pg_get_serial_sequence`+`last_value,is_called` 不消耗读，序列随备份 pg_dump 自带 setval 携带——参照面=LVM 快照+rsync `snapshot_helper.cpp:195-283`，恢复契约与行核对系移植新增）。`an_empty_target_restores_identical_records`：空目标库恢复相同记录逐行核对；`a_re_restore_replaces_the_rows_without_duplicating` 重放替换不重复；`a_missing_target_table_is_a_restore_error` 缺目标表报恢复错；时间戳微秒精度往返+NULL 快照时间两臂。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test backup` = **6 passed; 0 failed**（0.49s）。同项曾三席平行交付 f33e7cf/e4d24e5/f999e8a，主干现势=f999e8a 形，验收按主干面收口。）
 - [ ] **BW-09-07-05 导入 MySQL 实体及账号**。**验收** ID、关系和二进制字段对照。
 - [ ] **BW-09-07-06 校准导入后的 DBID 分配**。**验收** 新建实体不冲突。
 - [ ] **BW-09-07-07 验证迁移失败与重跑**。**验收** 下次执行不重复导入。
