@@ -2877,6 +2877,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
   - 证据：面在主干（bc3fc07 五腿混部：pid 查询 20018 机器面回执、bwmachined2 引 `logger/addTCP`+`logger/add` 推 2.7/tcp+2.5/udp、`crates/server-runtime/tests/el7_mixed_deploy.rs`；历史勾账 bc81e88/526d57c/071d442/d544722 四次被台账重写丢勾）。
   - 缺陷根因（2026-12-04 本席修复 d1d05fd）：`MessageHeader` 把 `messageSource_` 写成 1 字节，但 `enum DebugMessageSource` 是裸枚举，`operator<<( TYPE )` 按 `sizeof( TYPE )`=4 字节序列化（参照 EL7 二进制 `message_logger` 反汇编 `LoggerMessageHeader::write`@0x12d420 `mov 0x2(%rbp)` / `::read`@0x12d7d0 `lea 0x4(%rax)` 两处铁证；`logger_message_forwarder.hpp:118-121` 只有两个 priority 是 `uint8` typedef）。每条记录头后移 3 字节，`LogStorage::addLogMessage`（`log_storage.cpp:75`）把格式串长度读成 0x69=105 → `MemoryIStream::retrieve` 断言炸、`was too short (only 38 bytes)`，组件虽注册成功但记录全丢、mldb 全 0 字节。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test el7_mixed_deploy the_mixed_deploy_rerun_passes_all_legs -- --ignored --exact` = **1 passed; 0 failed**（5.00s）；`cargo test -p server-runtime` = **1790 passed; 0 failed** 全绿；`cargo test -p message_logger` = **161 passed; 0 failed**。原始日志记录 EL7_MIXED_OUT=/tmp/el7-mixed-record-1796374798.tsv：leg4_register_bytes=22、leg4_record_bytes_each=**42→45**（d1d05fd 后）、leg4_record_frames=4、leg5_record_frames=3、mldb_component_found=1、mldb_tcp_strings_found=1、mldb_udp_strings_found=1、mldb_strings_bytes=**0→120**、fabric_registry_entries=3、protocol_version=10、component_versions=2.7/tcp,2.5/udp。
+  - CI：run 47302839544 completed/success（job 级 {success:2, skipped:18}，main 直推 lane 全 skip 的已知假绿，见本文件 CI 脚注；真实把关=上述本地实测）。
 
 ### OPT-03-01 Python 桥接基线
 
