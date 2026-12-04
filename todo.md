@@ -1732,7 +1732,9 @@
 - [ ] **BW-13-05-02 验证 Max 动画导出**。**验收** 骨骼与时间关键帧一致。
 - [ ] **BW-13-05-03 验证 Maya 模型导出**。**验收** 同场景导出的资产可读。
 - [ ] **BW-13-05-04 验证 World Machine 导入**。**验收** 地形尺寸、采样和材质吻合。
-- [ ] **BW-13-05-05 验证 launcher**。**验收** 按配置启动同一产品入口。
+- [x] **BW-13-05-05 验证 launcher**。**验收** 按配置启动同一产品入口。（commit 8e4491a，证据 docs/review/bw13-05-05-launcher-validation.md）
+  - `crates/launcher`=`tools/bwlauncher/` 移植（`bigworld://` 协议处理器：`.db` 登记入口、registry 登记安装、launch/<gameID>/<user>/<pass> 查 `.db` 启动该 exe 带凭据；Windows registry/UAC/self-delete 经 Host 缝建模任意平台可测）。验证=语义套件 46 测全绿：验收句逐字测 `the_same_config_launches_the_same_product_entry`（同配置两次启动落点逐字段相等）+协议分发/配置登记/安装面三态/registry 校验/路径布局/self-delete。
+  - 边界（已注）：真实 Windows `bigworld://` shell 注册与 UAC 提权随 BW-15-03 复测；本行验收（启动语义）不需要 Windows 宿主。组头「平台矩阵单独列」即此分工。
 - [ ] **BW-13-05-06 核实插件宿主 SDK**。**验收** 每个启用组合有样本或缺口。
 
 #### BW-13-06 原版编辑器公共库与调试资产
@@ -3405,7 +3407,9 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 - [ ] **BW-13-05-02 验证 Max 动画导出**。**验收** 骨骼与时间关键帧一致。
 - [ ] **BW-13-05-03 验证 Maya 模型导出**。**验收** 同场景导出的资产可读。
 - [ ] **BW-13-05-04 验证 World Machine 导入**。**验收** 地形尺寸、采样和材质吻合。
-- [ ] **BW-13-05-05 验证 launcher**。**验收** 按配置启动同一产品入口。
+- [x] **BW-13-05-05 验证 launcher**。**验收** 按配置启动同一产品入口。（commit 8e4491a，证据 docs/review/bw13-05-05-launcher-validation.md）
+  - `crates/launcher`=`tools/bwlauncher/` 移植（`bigworld://` 协议处理器：`.db` 登记入口、registry 登记安装、launch/<gameID>/<user>/<pass> 查 `.db` 启动该 exe 带凭据；Windows registry/UAC/self-delete 经 Host 缝建模任意平台可测）。验证=语义套件 46 测全绿：验收句逐字测 `the_same_config_launches_the_same_product_entry`（同配置两次启动落点逐字段相等）+协议分发/配置登记/安装面三态/registry 校验/路径布局/self-delete。
+  - 边界（已注）：真实 Windows `bigworld://` shell 注册与 UAC 提权随 BW-15-03 复测；本行验收（启动语义）不需要 Windows 宿主。组头「平台矩阵单独列」即此分工。
 - [ ] **BW-13-05-06 核实插件宿主 SDK**。**验收** 每个启用组合有样本或缺口。
 
 #### BW-13-06 原版编辑器公共库与调试资产
