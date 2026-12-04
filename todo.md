@@ -2852,36 +2852,60 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 优化时钟、队列、内存分配和资源缓存。比较 tick 尾延迟、分配次数和加载峰值，复跑时序与缓存失效用例。
 
-- [ ] **OPT-01-01-01 测量基础运行时**。**验收** 保存 Tick、分配数和加载峰值基线。
+- [x] **OPT-01-01-01 测量基础运行时**。**验收** 保存 Tick、分配数和加载峰值基线。
+  - 证据：面在主干（6b6cc9c `crates/foundation/tests/alloc_counts.rs` + `crates/server-runtime/tests/alloc_counts.rs` 计数全局分配器 thread-local 追踪，11 行基线夹具与时序表逐形对应；e9c0a52 criterion 时序表 docs/perf-baseline-2026-11-24.md；历史勾账 a2acf30/22131ed）。同模式被 chunk 地图基线复用（37ec32a map_load_baseline 冷启动分配计数+VmRSS 包夹，2 测绿）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p foundation --test alloc_counts` = **10 passed; 0 failed**；`cargo test -p server-runtime --test alloc_counts` = **2 passed; 0 failed**；`cargo test -p chunk --test map_load_baseline` = **2 passed; 0 failed**。
 - [ ] **OPT-01-01-02 优化时钟和任务调度**。**验收** 对比 Tick 尾延迟并复跑时序夹具。
-- [ ] **OPT-01-01-03 优化分配和资源缓存**。**验收** 对比分配次数及加载峰值并复跑失效夹具。
+- [x] **OPT-01-01-03 优化分配和资源缓存**。**验收** 对比分配次数及加载峰值并复跑失效夹具。
+  - 证据：面在主干（ebbde2b 交付：`crates/resources/src/data_section_cache.rs` 槽位 arena 整数双向链稳态 relink 零分配 + `crates/foundation/src/stream.rs` BinaryStream 64 字节预留（参照 MemoryOStream 默认 64）；e478d90 `tests/data_section_cache_alloc.rs`；历史勾账 a2acf30/ae4e258）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p resources --test data_section_cache_alloc` = **3 passed; 0 failed**。
 
 ### OPT-02-01 网络基线
 
 评估缓冲复用、批量收发与减少复制。比较 RPC RTT、网络吞吐、丢包恢复和内存占用，混跑旧线协议。
 
-- [ ] **OPT-02-01-01 测量网络基线**。**验收** 保存 RTT、吞吐和丢包恢复记录。
-- [ ] **OPT-02-01-02 评估缓冲复用**。**验收** 报告分配与峰值内存。
-- [ ] **OPT-02-01-03 评估批量收发和消除复制**。**验收** 报告吞吐与尾延迟。
+- [x] **OPT-02-01-01 测量网络基线**。**验收** 保存 RTT、吞吐和丢包恢复记录。
+  - 证据：面在主干（7ad81a1 交付：`crates/mercury/benches/network.rs` 七面 criterion 基线 RTT/吞吐 + `crates/mercury/tests/loss_recovery_record.rs` 仿真时间精确戳丢包恢复记录（重发周期=max(2×RTT, minInactivityResendDelay)、陈旧判据严格大于、被重发包 ack 不采样）；841315b `tests/network_baseline.rs`；历史勾账 40dfb31/ca8ecd7/2896ccb）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p mercury --test network_baseline` = **7 passed; 0 failed**；`--test loss_recovery_record` = **3 passed; 0 failed**。
+- [x] **OPT-02-01-02 评估缓冲复用**。**验收** 报告分配与峰值内存。
+  - 证据：面在主干（历史勾账 bf04713/e0df2ce/5825481，lane/bw15-platform dc549c4/739a3bc：`tests/buffer_alloc.rs` 5 测=指针配对台账分配器+测量窗（Packet 1 alloc/1472B、收包循环每报 1 新箱、未确认窗每槽 1576B ack 后活集归零、TCP 发送缓冲背衬复用）+ `tests/network_alloc_counts.rs` 5 测 + `tests/network_peak_rss.rs` 进程级峰值 1 测；TSV docs/review/fixtures/network-baseline/buffer-alloc.tsv）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p mercury --test buffer_alloc` = **5 passed; 0 failed**；`--test network_alloc_counts` = **5 passed; 0 failed**；`--test network_peak_rss` = **1 passed; 0 failed**。
+- [x] **OPT-02-01-03 评估批量收发和消除复制**。**验收** 报告吞吐与尾延迟。
+  - 证据：面在主干（历史勾账 c988225/eb299da，lane/bw15-platform bc1ee86/071bdc6/3e7c776：platform::socket sendmmsg/recvmmsg 包装+SendScratch/RecvScratch 保留式暂存（Linux cfg）；`tests/batch_io.rs` 三臂对照=批量/逐报/分配计数，批宽 64 系统调用 3495→55 各 63×摊派、稳态 0 alloc/报；`tests/platform_opt_parity.rs` 同功能过 generic 协议套件；TSV docs/review/fixtures/network-baseline/batch-io.tsv）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p mercury --test batch_io` = **1 passed; 0 failed**；`cargo test -p platform --test platform_opt_parity` = **2 passed; 0 failed**。
 - [ ] **OPT-02-01-04 复跑版本混部**。**验收** 原版和新版 UDP/TCP 请求均通过。
 
 ### OPT-03-01 Python 桥接基线
 
 减少 Python/native 转换和跨语言回调开销，衡量 GIL 占用与回调耗时，复跑引用生命周期、异常及热重载。
 
-- [ ] **OPT-03-01-01 测量 Python 桥接基线**。**验收** 保存转换、GIL 和回调耗时。
-- [ ] **OPT-03-01-02 优化 Python/native 转换**。**验收** 以前后对照验证耗时变化。
-- [ ] **OPT-03-01-03 优化跨语言回调**。**验收** 报告 GIL 占用与尾延迟。
+- [x] **OPT-03-01-01 测量 Python 桥接基线**。**验收** 保存转换、GIL 和回调耗时。
+  - 证据：面在主干（90649d8 `crates/python-host/tests/bridge_baseline.rs` 三腿=转换 2 万轮逐值恒等+noop 5000 次+GIL 队列 2000 posted 端到端延迟与排水吞吐；TSV docs/review/fixtures/python-bridge-baseline/bridge-baseline.tsv 29 行；历史勾账 8d54bb7/24acbdc）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p python-host --test bridge_baseline` = **1 passed; 0 failed**。
+- [x] **OPT-03-01-02 优化 Python/native 转换**。**验收** 以前后对照验证耗时变化。
+  - 证据：面在主干（85aad7c 优化交付：timers.rs 每次点火由 2×PyLong+PyTuple_New+2×SetItem+CallObject+decRef 六次 C-API 收敛为单次 PyObject_CallFunction("ik")（参照 app_script_timers.cpp handleTimeout 同形）；前后对照同夹具同机规范记录 10096.8→5049.4 ns/次（-50%）；e10ccbd 基线夹具；历史勾账 ce81a0a/ffe8b2f）。测量面=bridge_baseline（上行同列，2026-12-04 绿）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p python-host --test bridge_baseline` = **1 passed; 0 failed**。
+- [x] **OPT-03-01-03 优化跨语言回调**。**验收** 报告 GIL 占用与尾延迟。
+  - 证据：面在主干（2d67612 优化交付：timers.rs frequent_call 零参回调由参照 script_frequent_tasks.cpp:44-46 的 ask(newRef, PyTuple_New(0)) 改单次 PyObject_CallNoArgs（同可调用同语义：truthy 仍注销/失败仍打印且任务保留）；353fed4 harness 第五腿 frequent=32×64 tick=2048 次断言；历史勾账 59addd5/ca9cbaa）。测量面=bridge_baseline（上行同列，2026-12-04 绿）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p python-host --test bridge_baseline` = **1 passed; 0 failed**。
 - [ ] **OPT-03-01-04 复跑引用、异常及重载用例**。**验收** 行为一致。
 
 ### OPT-04-01 EntityDef 启动和编解码
 
 缓存解析结果并评估预生成编解码器，衡量启动和序列化开销，锁定定义摘要和产出字节。
 
-- [ ] **OPT-04-01-01 测量 EntityDef 启动和编解码**。**验收** 保存基线。
-- [ ] **OPT-04-01-02 缓存定义解析**。**验收** 比较冷/热启动。
-- [ ] **OPT-04-01-03 评估预生成编解码器**。**验收** 报告序列化耗时。
-- [ ] **OPT-04-01-04 复跑定义摘要与字节夹具**。**验收** 产物一致。
+- [x] **OPT-04-01-01 测量 EntityDef 启动和编解码**。**验收** 保存基线。
+  - 证据：面在主干（a041efd/9623715 交付：`crates/entitydef/tests/entitydef_baseline.rs` 三腿=digest 钉 oracle+编解码 20k 轮逐值恒等+暖启动；证据页 docs/review/opt-04-01-01-entitydef-baseline.md；历史勾账 92e0f42/8c6b10d/35e472e）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p entitydef --test entitydef_baseline` = **1 passed; 0 failed**。
+- [x] **OPT-04-01-02 缓存定义解析**。**验收** 比较冷/热启动。
+  - 证据：面在主干（9881c37 交付：FsResolver parse 缓存冷/热 0.916→0.297ms，digest 恒等，证据页 OPT-04-01-02 节；历史勾账 729cbd4/92e0f42）。复跑面=entitydef_baseline 暖启动腿（上行同列，2026-12-04 绿）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p entitydef --test entitydef_baseline` = **1 passed; 0 failed**。
+- [x] **OPT-04-01-03 评估预生成编解码器**。**验收** 报告序列化耗时。
+  - 证据：面在主干（f428168 `crates/entitydef/tests/entitydef_codec_gen.rs` 双测=生成编解码与解释版字节恒等+序列化成本报告；历史勾账 656c9c3/92e0f42/35e472e）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p entitydef --test entitydef_codec_gen` = **2 passed; 0 failed**；另 chunk 流式面 `cargo test -p chunk --test map_stream_opt` = **2 passed; 0 failed**。
+- [x] **OPT-04-01-04 复跑定义摘要与字节夹具**。**验收** 产物一致。
+  - 证据：面在主干（6ce8e4c `crates/entitydef/tests/entitydef_rerun.rs` 复跑定义摘要与字节夹具恒等；历史勾账 c169cd3/92e0f42/35e472e——lane/bw15-platform 真机复测同窗全绿）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p entitydef --test entitydef_rerun` = **1 passed; 0 failed**。
 
 ### OPT-05-01 录制负载热点和故障基线
 
@@ -2895,10 +2919,18 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 降低登录排队、会话接续和资源下载压力。比较登录峰值、拒绝率和尾延迟，复跑重复登录、重连与兼容回放。
 
-- [ ] **OPT-06-01-01 记录登录与资源下载基线**。**验收** 保存峰值、拒绝率和延迟。
-- [ ] **OPT-06-01-02 优化登录排队及会话接续**。**验收** 在登录洪峰场景比较尾延迟。
-- [ ] **OPT-06-01-03 优化下载**。**验收** 比较传输时长及内存。
-- [ ] **OPT-06-01-04 复跑重复登录、重连及旧客户端**。**验收** 行为一致。
+- [x] **OPT-06-01-01 记录登录与资源下载基线**。**验收** 保存峰值、拒绝率和延迟。
+  - 证据：面在主干（cc648b5 server-runtime login_baseline 布尔时钟种子洪峰台账 + 4c29980 load login_baseline 峰值/拒绝率/下载 tick 地板；证据页 docs/review/opt-06-01-01-login-baseline.md + opt-06-01-01-login-download-baseline.md；历史勾账 2a62048/f75f4bf/b59d85e）。**2026-12-04 勘误：五处 `pub mod` 声明（login_baseline/login_tuning/login_rerun/download_tuning/load login_baseline）被 8c8dde8 合并丢掉、四面成孤儿未编译，3a329f1 恢复声明后全族复绿**。
+  - 验收测试（2026-12-04 本席活树实测，恢复后）：`cargo test -p server-runtime --lib -- login_baseline:: login_tuning:: login_rerun:: download_tuning::` = **25 passed; 0 failed**；`cargo test -p load --lib login_baseline` = **6 passed; 0 failed**。
+- [x] **OPT-06-01-02 优化登录排队及会话接续**。**验收** 在登录洪峰场景比较尾延迟。
+  - 证据：面在主干（790332b/083c598 交付：fleet retry 队列排水由每条到期 bot 单独 Vec::remove（洪峰 O(n²)）改单遍分区 O(n)，幸存/重登序随队序；`benches/login_surge.rs` criterion 基准 parked 64/512 同刻排水；`src/login_tuning.rs` 种子洪峰 A/B 台账面。历史勾账 a52d8a5/6a0cc3e/abaaf0b）。**2026-12-04 勘误：该交付与 mod 声明同被 8c8dde8 丢掉（fleet 排水回卷旧形、Cargo.toml bench 注册丢失、smoke.rs 三处 expect_fun_call 回潮），3a329f1 全量恢复**。
+  - 验收测试（2026-12-04 本席活树实测，恢复后）：`cargo test -p load --lib` = **156 passed; 0 failed**（含恢复的 surge 排水序钉子测）；`cargo bench -p load --bench login_surge`（--sample-size 10 短采样）drain_64 ≈ 13.6 µs、drain_512 ≈ 119.6 µs（近线性，O(n) 形态）。
+- [x] **OPT-06-01-03 优化下载**。**验收** 比较传输时长及内存。
+  - 证据：面在主干（42d6686 `tests/download_drain_alloc.rs` 排水直达结果零中转 + 3e4839c `src/download_tuning.rs` 预算/内存 A/B；证据页 docs/review/opt-06-01-03-download-drain-server-side.md/-download-opt.md/-download-tuning.md；历史勾账 4b71a4f/e75297c/18618a9/35e472e）。**download_tuning 的 `pub mod` 同被合并丢掉，3a329f1 恢复后复绿**。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p server-runtime --test download_drain_alloc` = **2 passed; 0 failed**；`--lib download_tuning::` 4 测绿（计入上条 25 测窗）。
+- [x] **OPT-06-01-04 复跑重复登录、重连及旧客户端**。**验收** 行为一致。
+  - 证据：面在主干（da80f8e `src/login_rerun.rs` 三脸单 seed 台账=重复登录（真 DBApp 门）/重连（旧 session key 换 pending ticket）/旧客户端（回放前缀协议版本门）；证据页 docs/review/opt-06-01-04-login-rerun.md + -duplicate-login-reconnect-old-client-rerun.md；历史勾账 832247e/85b0c90/c0fb9ba）。**`pub mod login_rerun` 同被合并丢掉，3a329f1 恢复后复绿**。
+  - 验收测试（2026-12-04 本席活树实测，恢复后）：`cargo test -p server-runtime --lib -- login_rerun::` = **5 passed; 0 failed**（reproduces/duplicate/reconnect/old-client/cross-seed 五脸稳定）。
 
 ### OPT-07-01 备份和归档基线
 
@@ -2951,10 +2983,18 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 
 优化空间流式装载、碰撞走查和导航缓存。比较峰值内存、场景冷启动和查询尾延迟，核对坐标与碰撞结果。
 
-- [ ] **OPT-10-01-01 测量地图加载和查询基线**。**验收** 保存冷启动、内存及尾延迟。
-- [ ] **OPT-10-01-02 优化空间流式加载**。**验收** 报告峰值内存及加载速度。
-- [ ] **OPT-10-01-03 优化碰撞或导航查询**。**验收** 报告缓存和尾延迟。
-- [ ] **OPT-10-01-04 复跑地图结果**。**验收** 路径点和碰撞结果满足原版夹具。
+- [x] **OPT-10-01-01 测量地图加载和查询基线**。**验收** 保存冷启动、内存及尾延迟。
+  - 证据：面在主干（37ec32a `crates/chunk/tests/map_load_baseline.rs` 对原版夹具空间 18×2 网格走全套流式面，冷启动计数分配器+VmRSS 包夹，冷启 1.6s 记录；bfde122 `crates/client/tests/query_cache_opt.rs` 导航缓存+drop 点尾；证据页 docs/review/opt-10-01-01-map-load-baseline.md；历史勾账 9dcd2db/1bf4e79/35e472e）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p chunk --test map_load_baseline` = **2 passed; 0 failed**；`cargo test -p client --test query_cache_opt` = **3 passed; 0 failed**。
+- [x] **OPT-10-01-02 优化空间流式加载**。**验收** 报告峰值内存及加载速度。
+  - 证据：面在主干（7fc6d76 `crates/chunk/tests/map_stream_opt.rs` shipped scan 卸两格重载全周期，候选=段缓存 LRU 同 load_and_bind 解析面 vs 原始读+解析基线，峰值=计数分配器 LIVE 高水位；证据页 docs/review/opt-10-01-02-map-stream-opt.md；历史勾账 7c6aea6/35193fc/35e472e）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p chunk --test map_stream_opt` = **2 passed; 0 failed**（重载 3.77ms/759 allocs vs 原始 10.46ms/931 的形态复现）。
+- [x] **OPT-10-01-03 优化碰撞或导航查询**。**验收** 报告缓存和尾延迟。
+  - 证据：面在主干（bfde122 `crates/client/tests/query_cache_opt.rs` 双腿=导航六单点集缓存 find_path ReadWriteCache 骑成员 NavigatorCache 逐跳 vs 重算每调 scratch、碰撞 find_drop_point 六 RAY 探针×40 重复；证据页 docs/review/opt-10-01-03-query-cache-opt.md；历史勾账 b7b3bf7/af90794/35e472e）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p client --test query_cache_opt` = **3 passed; 0 failed**。
+- [x] **OPT-10-01-04 复跑地图结果**。**验收** 路径点和碰撞结果满足原版夹具。
+  - 证据：面在主干（eb163d4 `crates/client/tests/map_rerun_fixtures.rs` 双腿复跑=路径五条 XPATH 探针对走缓存步进面逐跳钉真相链有序子序列+终点恒等（ACROSS/RAMP/AROUND/SEAM）、碰撞 chunk_space 夹具 slab 全等；证据页 docs/review/opt-10-01-04-map-rerun-fixtures.md；历史勾账 76f33f0/8fb88df/35e472e）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p client --test map_rerun_fixtures` = **2 passed; 0 failed**。
 
 ### OPT-11-01 三端固定镜头基线
 
