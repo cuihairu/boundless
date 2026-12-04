@@ -53,19 +53,55 @@
 
 `BWResource` 的 res 路径发现顺序（`--res`/`-r` → `BW_RES_PATH` → `~/.bwmachined.conf`）。`Script::init` 需要 res 根携带 `scripts/common/bw_site.py`（`bw_site` 模块），缺则 `Failed to initialise Python`。参考树中 `game/res/bigworld/scripts/common/bw_site.py` 即该站点。
 
-## 3. 基线结果（本机实测）
+## 3. 基线结果（本机实测，首采 2026-11）
 
 1. **二进制可执行**：`process_defs --help` 在本机运行，usage 输出到 stderr、**退出码 0**（rc=0）。
 2. **站点可载**：`BW_RES_PATH=game/res/bigworld ./tools/process_defs -r game/res/bigworld` 成功导入 `bw_site`（不再报 `Failed to initialise Python`），进入 `EntityDescriptionMap::parse`。
-3. **解析面**：该 res 根（`game/res/bigworld`）无 `.def` 实体定义，故 `pSection is NULL` / `Failed to parse .def files`（rc=1）——**预期**：实体定义根与 `bw_site` 站点根需为同一 res 根。带 `.def` 的 `programming/fantasydemo/res` 无 `bw_site.py`，二者未合成，故**完整 defs dump 未在本机复现**。
+3. **解析面**：该 res 根（`game/res/bigworld`）无 `.def` 实体定义，故 `pSection is NULL` / `Failed to parse .def files`（rc=1）——**预期**：实体定义根与 `bw_site` 站点根需为同一 res 根。带 `.def` 的 `programming/fantasydemo/res` 无 `bw_site.py`，二者未合成，当时**完整 defs dump 未复现**——已于 2026-12-05 解除并实测（§6）。
 4. **server/baseapp**：EL7 二进制在现代 Linux 上动态解析通过（见 2.3），具备启动的链接前提。
 
-## 4. 卡点
+## 4. 卡点（2026-12-05 复核更新）
 
-- **互通结果（新服务端 ↔ EL7 工具）未采集**：互通需要新服务端 loginapp/baseapp 登录链路（BW-06-01-02 / BW-07-01 / BW-09-01-04/05）先落地；当前 `apps/server` 为最小入口，无登录处理。
-- **完整 defs dump**：需一个同时含 `bw_site.py` 与 `.def` 实体定义的 res 根（参考侧应为同一游戏 res 树）；本机未合成该根，未复现完整 dump。
-- **EL7 独立运行面**：完整 EL7 服务端进程面（baseapp 等全角色在 EL7 库上跑）未在本机复现——本机为现代 Linux，仅验证了链接前提与工具的可执行性，非完整 EL7 运行环境。
+- **~~完整 defs dump~~（已解除）**：需一个同时含 `bw_site.py` 与 `.def` 实体定义的 res 根——res 根合成配方已定并复现（§6.1），库存 EL7 二进制读本仓产品树 defs 产出与钉死 oracle **逐字节相等**的 dump（§6.2）。
+- **活进程互通未采集**：EL7 服务端角色集群（bwmachined + 机器接口 IP + 全角色在 EL7 库上跑）与本侧 mercury/登录链路的对接，属 BW-15-05-05/06 混部互通面（dbapp logOn 为 BW-14-02-01 余卡点）。
+- 分发**无 `ProcessDefs` personality**：参考树（含 devel RPM 占位）不带 `tools/process_defs/resources/scripts/ProcessDefs.py`，工具默认 `-m ProcessDefs` 在分发件上必然 `ModuleNotFoundError`；互通采集须自供 personality（仓内 `docs/review/tools/process_defs_dump.py` 即承担该角色，`-m process_defs_dump -f dump`）。
 
 ## 5. 边界
 
-本项只**记录** EL7 基线配置与可验证结果，不产出新功能；新服务端的 EL7 互通验收随 BW-06/07/09 落地后复测。
+本项只**记录** EL7 基线配置与可验证结果，不产出新功能。验收「记录该基线配置和结果」以本档为准：配置（§2）+ 工具级互通结果两腿（§6.3）；活进程互通随 BW-15-05-05/06 立项后在该面复测。
+
+## 6. 互通结果（2026-12-05 实测）
+
+### 6.1 res 根合成配方（`scripts/common` 即 sys.path 的承载点）
+
+`Script::init` 先按 PyImportPaths + res 路径段赋 sys.path 再 `import bw_site`（`lib/pyscript/script.cpp:588-596`），随后 `Pickler::init` 需要 stdlib `pickle`（`script.cpp:644`）。sys.path 的 res 路径段为 `scripts/common`、`scripts/common/Lib`、`scripts/server_common/lib-dynload-<platform>`（`bw_site.py` 模块文档串自证，该文件不做任何路径操作）。因此给含 `.def` 的产品树补三段即成完整根：
+
+```text
+res/                                    ← examples/fantasydemo/res 原样
+    │                                      （scripts/entity_defs/*.def ×5、entities.xml、
+    │                                       alias.xml、db.xml、server/bw.xml、base/cell/client .py）
+    ├── scripts/common/bw_site.py         ← 参考侧原样拷入
+    ├── scripts/common/Lib/               ← 参考侧 stdlib（57 MB）
+    └── scripts/server_common/lib-dynload-el7/   ← 参考侧 dynload
+```
+
+### 6.2 实测：库存 EL7 二进制 × 产品树 defs
+
+```sh
+BW_RES_PATH=<合成根> game/bin/server/el7/tools/process_defs \
+    -m process_defs_dump -f dump -p docs/review/tools --use-stdout \
+    -r <合成根> out.json
+```
+
+- 内嵌 CPython 3.13 完成 `bw_site` 导入与 stdlib `pickle` 装载；`EntityDescriptionMap::parse` 解析产品树五类定义（Account/Avatar/ClientOnly/Guard/Space）。
+- 回调收到 dict（`entityTypes` + `constants.digest` + 四个 max 常量，`tools/process_defs/main.cpp` `process()`），仓内采集 harness `process_defs_dump.py` 落盘 JSON。
+- **产物与钉死 oracle `docs/review/reference/fantasydemo_entitydef.json` 逐字节相等**（`diff` 全等）：digest `18D00DC69AC756433D091F537DA7030E`，maxExposedClientMethodCount=2、maxExposedBaseMethodCount=1、maxExposedCellMethodCount=0、maxClientServerPropertyCount=4。即 EL7 参考工具读本仓产品树 defs，产出与本席 `entitydef` 差分测试（`crates/entitydef/tests/differential.rs`）所钉 oracle 同源同值。
+- 退出行为：回调完成、JSON 落盘后，进程在 Python finalization 期以 GIL 断言退场（rc=134，`_Py_GetConfig: … the GIL is released`）并伴 `PyOutputStream` 无 `flush` 属性的收尾噪声——现代 glibc 上的**收尾工件**，不影响结果文件；`--help` 面 rc=0 不受影响。
+
+### 6.3 互通两腿对账
+
+| 腿 | 方向 | 证据 |
+|---|---|---|
+| defs 读取 | EL7 工具读 Boundless 产品树 | 本节：oracle 逐字节相等 |
+| 日志记录 | EL7 `message_logger` 读 Boundless 输出 | `opt-02-01-04-el7-mixed-deploy.md`（45 B 头逐字段，`el7 验收 1 passed`） |
+| 活进程互通 | EL7 角色 ↔ Boundless mercury | 未采集（§4 第二条，随 BW-15-05-05/06） |
