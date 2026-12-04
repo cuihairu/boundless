@@ -2892,7 +2892,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 - [x] **OPT-03-01-03 优化跨语言回调**。**验收** 报告 GIL 占用与尾延迟。
   - 证据：面在主干（2d67612 优化交付：timers.rs frequent_call 零参回调由参照 script_frequent_tasks.cpp:44-46 的 ask(newRef, PyTuple_New(0)) 改单次 PyObject_CallNoArgs（同可调用同语义：truthy 仍注销/失败仍打印且任务保留）；353fed4 harness 第五腿 frequent=32×64 tick=2048 次断言；历史勾账 59addd5/ca9cbaa）。测量面=bridge_baseline（上行同列，2026-12-04 绿）。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p python-host --test bridge_baseline` = **1 passed; 0 failed**。
-- [ ] **OPT-03-01-04 复跑引用、异常及重载用例**。**验收** 行为一致。
+- [x] **OPT-03-01-04 复跑引用、异常及重载用例**。**验收** 行为一致。（03e87d7/0a1f42d/2bc7dcd 交付+原勾，docs/review/opt-03-01-04-consistency-rerun.md；2026-12-04 本席活树复测：15 场景逐名 `--ignored --exact` 复跑 15/15 全绿，引用 5+异常 5+重载 4+原版 math 回归 1；`cargo test -p python-host` lib 151+bridge_baseline 1 绿）
 
 ### OPT-04-01 EntityDef 启动和编解码
 
