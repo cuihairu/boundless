@@ -1387,7 +1387,9 @@
 - [x] **BW-09-06-10 验证账号重登**。**验收** 会话状态与 MySQL 基准相符。
   - 证据：面在主干（3289b33 `store.rs` `put_logon_record` 腿（57 行改）+ `tests/verify_relogon.rs` 246 行；MySQL 基准=`entity_type_mapping.cpp:779-781` `addLogOnRecord` 即 `INSERT ... ON DUPLICATE KEY UPDATE`，一 (typeID,databaseID) 一行，地址 htonl/htons 存）。`a_relogon_overwrites_the_record_like_the_mysql_upsert`：重登覆写整条 holder 记录；`a_refused_relogon_leaves_the_standing_holder`（参照 `dbapp.cpp:2153-2184` `onLogOnLoggedOnUser` 拒绝臂）：被拒重登不动在位 holder；`a_released_account_relogs_cleanly`：释放账号读回为空并干净换 holder。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test verify_relogon` = **3 passed; 0 failed**（0.17s）。
-- [ ] **BW-09-06-11 对接 auto-load 与 SQLite 归档**。**验收** 重启恢复对应实体。
+- [x] **BW-09-06-11 对接 auto-load 与 SQLite 归档**。**验收** 重启恢复对应实体。
+  - 证据：面在主干（8bb2ae0 `store.rs` auto-load 三腿 +190 行（照 `mysql_database.cpp:674-683/702`：清非旗记录→join `bigworldEntityTypes` 列旗实体→清零持有者 `ip=0,port=0` 而 objectID/salt 留）+ `tests/auto_load_restore.rs` 601 行，验收由 `db::auto_load_recovery::EntityAutoLoader` 真驱）。`a_restart_loads_exactly_the_flagged_entities`：重启恰好恢复打了旗的实体；`an_archived_write_restores_the_row_with_its_own_id`：归档写回按原 id 恢复行；旗标跨重登存留（`the_flag_survives_a_relogon...`）、清理腿（`the_cleanup_clears_unflagged_sessions...`）、类型重指跟随（`a_repointed_type_updates_its_meta_row...`）、旗实体仍单会话授权（`a_flagged_entity_still_grants_one_session_only`）。
+  - 验收测试（2026-12-04 本席活树实测）：`cargo test -p db-postgres --test auto_load_restore` = **6 passed; 0 failed**（0.37s）。
 
 #### BW-09-07 PostgreSQL 数据库运维
 
