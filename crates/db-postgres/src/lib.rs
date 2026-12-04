@@ -39,3 +39,29 @@ pub use import_mysql::{ImportReport, MySqlEntityRow, import_accounts, import_ent
 pub use schema::{ColumnKind, EntitySchema, column_name, entity_table_name, quote_ident};
 pub use schema_init::{CURRENT_VERSION, OLDEST_SUPPORTED_VERSION};
 pub use store::PostgresStorage;
+
+// --- the engine registration (`BW-16-02-03`) --------------------------------
+
+use db::engine::{DatabaseEngineCreator, DatabaseEngineData};
+use db::{DbError, EntityStorage};
+
+/// The PostgreSQL creator (`MySqlEngineCreator`'s port,
+/// `server/dbapp/mysql_engine_creator.cpp`): answers the `postgresql`
+/// `<db><type>` name and connects on the config's `<db/postgresql>` child
+/// section.
+static POSTGRESQL_ENGINE_CREATOR: DatabaseEngineCreator =
+    DatabaseEngineCreator::new("postgresql", create_postgresql_engine);
+
+fn create_postgresql_engine(data: DatabaseEngineData) -> Result<Box<dyn EntityStorage>, DbError> {
+    let storage = PostgresStorage::connect(&data.config.postgres.to_conninfo())?;
+    Ok(Box::new(storage))
+}
+
+/// Registers this crate's engine creator with the db crate's factory —
+/// the port's stand-in for the reference's static initialiser: a binary
+/// that links (and registers) the driver can start on `postgresql`, one
+/// that leaves it out fails the startup with
+/// "Failed to create database of type: postgresql".
+pub fn register_database_engine() {
+    db::engine::register(&POSTGRESQL_ENGINE_CREATOR);
+}

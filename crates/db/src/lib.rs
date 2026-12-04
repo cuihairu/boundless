@@ -25,6 +25,7 @@ pub mod charset;
 pub mod config;
 pub mod custom_billing;
 pub mod default_entity;
+pub mod engine;
 pub mod error;
 pub mod lock_recovery;
 pub mod log_on;
@@ -36,6 +37,9 @@ pub mod record;
 pub mod recovery;
 pub mod retry;
 pub mod schema;
+// The SQLite secondary store: the crate's only native dependency (bundled
+// sqlite3), left out of builds that do not need it (`--no-default-features`).
+#[cfg(feature = "sqlite")]
 pub mod secondary_database;
 pub mod storage;
 pub mod tools;
@@ -55,6 +59,9 @@ pub use charset::{
 };
 pub use config::{DatabaseConfig, PostgresConnection, StorageBackend};
 pub use default_entity::{DefaultEntity, create_new_entity};
+pub use engine::{
+    DatabaseEngineCreator, DatabaseEngineData, EngineFactory, create_instance, register,
+};
 pub use error::DbError;
 pub use lookup::{
     EntityDefIndex, LookUpEntitiesCriteria, LookUpEntitiesFilter, LookupDefs,

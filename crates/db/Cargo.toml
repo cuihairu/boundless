@@ -5,10 +5,19 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["sqlite"]
+# The SQLite secondary store (`server/baseapp/sqlite_database.cpp`). The
+# bundled C build is the crate's only native dependency, so builds that
+# leave the secondary store out (`--no-default-features`) compile without
+# it; the storage engines themselves (xml in-crate, the driver crates
+# db-postgres / db-mysql) need no feature at all.
+sqlite = ["dep:rusqlite"]
+
 [dependencies]
 foundation = { workspace = true }
 entitydef = { workspace = true }
 mercury = { workspace = true }
 resources = { workspace = true }
 # The SQLite secondary store (`server/baseapp/sqlite_database.cpp`).
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusqlite = { version = "0.43.0", features = ["bundled"], optional = true }

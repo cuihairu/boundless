@@ -11,7 +11,10 @@
 //! BW-09-01 lane.
 
 use db::DbError;
+use db::EntityStorage;
 use db::config::{DatabaseConfig, StorageBackend};
+use db::engine::{DatabaseEngineData, create_instance};
+use entitydef::entity_map::EntityDescriptionMap;
 
 /// The DBApp process state: the storage configuration it started with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +49,22 @@ impl DbApp {
     pub fn engine_report(&self) -> String {
         self.config.backend.describe()
     }
+
+    /// `DBApp::initDatabase` (`dbapp.cpp:429-440`): the report runs first,
+    /// then `DatabaseEngineCreator::createInstance` builds the configured
+    /// engine. Only the linked engines answer — a `<db><type>` no creator
+    /// answers to fails the startup with the configured string. The
+    /// def map is the engine's index face (`XMLDatabase` builds its
+    /// name/id maps over it).
+    pub fn create_engine(
+        &self,
+        defs: EntityDescriptionMap,
+    ) -> Result<Box<dyn EntityStorage>, DbError> {
+        create_instance(DatabaseEngineData {
+            config: self.config.clone(),
+            defs,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -76,5 +95,29 @@ mod tests {
         let err = DbApp::init_from_type_name("db2").unwrap_err();
         assert_eq!(err, DbError::UnknownBackend("db2".to_string()));
         assert_eq!(err.to_string(), "Failed to create database of type: db2");
+    }
+
+    #[test]
+    fn the_startup_builds_the_engine_it_reports() {
+        // initDatabase: the selected engine is the one the app runs on —
+        // the built engine serves the storage contract with no server
+        // behind it (the XML engine is the in-process default).
+        let app = DbApp::init_from_type_name("xml").unwrap();
+        let engine = app.create_engine(EntityDescriptionMap::default()).unwrap();
+        assert_eq!(engine.all_entities(), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn an_unlinked_engine_fails_the_startup() {
+        // No mysql engine is linked in this build: the engine creation
+        // fails with the configured string while the xml engine still
+        // starts (each backend enables on its own).
+        let err = DbApp::init_from_type_name("mysql")
+            .unwrap()
+            .create_engine(EntityDescriptionMap::default())
+            .err()
+            .unwrap();
+        assert_eq!(err, DbError::UnknownBackend("mysql".to_owned()));
+        assert!(DbApp::init_from_type_name("xml").is_ok());
     }
 }

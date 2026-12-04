@@ -17,6 +17,7 @@ use db::{
     load_entity,
 };
 use db_postgres::PostgresStorage;
+use entitydef::entity_map::EntityDescriptionMap;
 use server_runtime::dbapp::DbApp;
 
 #[test]
@@ -82,6 +83,52 @@ fn the_memory_backend_serves_reads_without_a_database() {
     };
     assert_eq!(store.get_entity(&key), Ok(None));
     assert_eq!(load_entity(&store, &key), Err(DbError::NotFound));
+}
+
+#[test]
+fn the_linked_creators_build_their_own_engines() {
+    // The link-time registration face (`DatabaseEngineCreator`): the XML
+    // creator ships with the db crate, the PostgreSQL creator is
+    // registered from outside its own crate — its presence is exactly
+    // what "the driver is enabled in this build" means.
+    db_postgres::register_database_engine();
+
+    // The XML engine is linked by construction and serves the contract.
+    let engine = DbApp::init_from_type_name("xml")
+        .unwrap()
+        .create_engine(EntityDescriptionMap::default())
+        .unwrap();
+    assert_eq!(engine.all_entities(), Ok(Vec::new()));
+
+    // The PostgreSQL creator answers its name and the driver fails on its
+    // own connection — the selection succeeded, the engine's own startup
+    // failed. The port is pinned at 1 so the refusal is deterministic.
+    let mut config = DatabaseConfig::from_type_name("postgresql").unwrap();
+    config.postgres.port = 1;
+    let err = DbApp::init(config)
+        .create_engine(EntityDescriptionMap::default())
+        .err()
+        .unwrap();
+    assert!(matches!(err, DbError::LostConnection), "own failure: {err}");
+
+    // No MySQL engine is linked in this build: the name is selectable in
+    // the config but no creator answers it, so the startup fails with the
+    // configured string — the reference's unlinked-engine outcome.
+    let err = DbApp::init_from_type_name("mysql")
+        .unwrap()
+        .create_engine(EntityDescriptionMap::default())
+        .err()
+        .unwrap();
+    assert_eq!(err, DbError::UnknownBackend("mysql".to_owned()));
+
+    // The mem-backend leg is untouched: it never went through a creator.
+    let mut store = MemoryStorage::new();
+    store.insert(EntityRecord {
+        type_id: 2,
+        db_id: 5,
+        values: Vec::new(),
+    });
+    assert_eq!(store.len(), 1);
 }
 
 #[test]
