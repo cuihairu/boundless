@@ -129,7 +129,7 @@ mod tests {
     use crate::import_paths;
     use crate::interpreter::{InitConfig, Interpreter};
     use crate::manifest::ported_surface_for_role;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::process::Command;
 
     /// Every scenario, each in its own process: the interpreter refuses a
@@ -138,6 +138,9 @@ mod tests {
         "script_types::tests::scenario_the_cell_scripts_import_unchanged",
         "script_types::tests::scenario_the_base_scripts_import_unchanged",
         "script_types::tests::scenario_the_client_scripts_import_unchanged",
+        "script_types::tests::scenario_the_product_cell_scripts_import_unchanged",
+        "script_types::tests::scenario_the_product_base_scripts_import_unchanged",
+        "script_types::tests::scenario_the_product_client_scripts_import_unchanged",
         "script_types::tests::scenario_proxy_stands_on_base_and_both_subclass",
         "script_types::tests::scenario_entity_sits_on_object",
         "script_types::tests::scenario_direct_construction_is_refused",
@@ -174,8 +177,14 @@ mod tests {
     /// fixture tree, so `import BigWorld` inside them sees the role's
     /// registered surface, unchanged text.
     fn interpreter_scenario(component: &str, body: impl FnOnce()) {
+        interpreter_scenario_in(component, demo_scripts_dir(component), body);
+    }
+
+    /// The same scenario around an explicit scripts directory: the import
+    /// face is identical wherever the tree lives (BW-16-03-02 runs it over
+    /// the product demo tree, not only the fixture mirror).
+    fn interpreter_scenario_in(component: &str, role: PathBuf, body: impl FnOnce()) {
         let root = temp_resource_root();
-        let role = demo_scripts_dir(component);
         let mut paths = import_paths::ImportPaths::default();
         paths.add_res_path(&[&root.to_string_lossy()], import_paths::COMMON_PATH);
         paths.add_non_res_path(&role.to_string_lossy());
@@ -210,6 +219,15 @@ mod tests {
     fn demo_scripts_dir(component: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../docs/review/fixtures/fantasydemo_def/res/scripts")
+            .join(component)
+    }
+
+    /// The product demo tree's scripts of one role: the template project
+    /// the repo ships (`examples/fantasydemo/res`, BW-14-01), byte-identical
+    /// to the fixture mirror by the tree's own README invariant.
+    fn product_demo_scripts_dir(component: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/fantasydemo/res/scripts")
             .join(component)
     }
 
@@ -274,8 +292,8 @@ mod tests {
     /// module carries. `cell` scripts name `BigWorld.Entity`, `base`
     /// scripts name `BigWorld.Proxy`/`BigWorld.Base`, `client` scripts
     /// name `BigWorld.Entity`.
-    fn demo_scripts_import_unchanged(component: &str) {
-        interpreter_scenario(component, || {
+    fn demo_scripts_import_unchanged(component: &str, role: PathBuf) {
+        interpreter_scenario_in(component, role, || {
             for (script, base_name) in role_scripts(component) {
                 // The module import is the acceptance: the script text is
                 // the fixture's, verbatim.
@@ -303,19 +321,89 @@ mod tests {
     #[test]
     #[ignore = "runs in its own process: see SCENARIOS"]
     fn scenario_the_cell_scripts_import_unchanged() {
-        demo_scripts_import_unchanged("cell");
+        demo_scripts_import_unchanged("cell", demo_scripts_dir("cell"));
     }
 
     #[test]
     #[ignore = "runs in its own process: see SCENARIOS"]
     fn scenario_the_base_scripts_import_unchanged() {
-        demo_scripts_import_unchanged("base");
+        demo_scripts_import_unchanged("base", demo_scripts_dir("base"));
     }
 
     #[test]
     #[ignore = "runs in its own process: see SCENARIOS"]
     fn scenario_the_client_scripts_import_unchanged() {
-        demo_scripts_import_unchanged("client");
+        demo_scripts_import_unchanged("client", demo_scripts_dir("client"));
+    }
+
+    /// The same unchanged-import face over the product demo tree the repo
+    /// ships (`examples/fantasydemo/res`, the BW-14-01 template project):
+    /// `import BigWorld` and each script's class statement resolve with the
+    /// tree's text verbatim -- the acceptance「Demo 无需改导入」on the tree
+    /// users get, not only the fixture mirror.
+    #[test]
+    #[ignore = "runs in its own process: see SCENARIOS"]
+    fn scenario_the_product_cell_scripts_import_unchanged() {
+        demo_scripts_import_unchanged("cell", product_demo_scripts_dir("cell"));
+    }
+
+    #[test]
+    #[ignore = "runs in its own process: see SCENARIOS"]
+    fn scenario_the_product_base_scripts_import_unchanged() {
+        demo_scripts_import_unchanged("base", product_demo_scripts_dir("base"));
+    }
+
+    #[test]
+    #[ignore = "runs in its own process: see SCENARIOS"]
+    fn scenario_the_product_client_scripts_import_unchanged() {
+        demo_scripts_import_unchanged("client", product_demo_scripts_dir("client"));
+    }
+
+    /// The product demo tree and the fixture mirror stay in lockstep: the
+    /// same file set, byte-identical content (the tree README's invariant).
+    /// An import proof on either tree therefore covers both, and the two
+    /// cannot drift apart silently.
+    #[test]
+    fn the_product_demo_tree_mirrors_the_fixture_byte_for_byte() {
+        fn list(top: &Path, dir: &Path, files: &mut Vec<(PathBuf, Vec<u8>)>) {
+            for entry in std::fs::read_dir(dir).expect("tree readable").flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    // `__pycache__` is import bytecode the interpreter's
+                    // runs write beside the sources -- cache, not source,
+                    // and gitignored in both trees.
+                    if path.file_name() != Some(std::ffi::OsStr::new("__pycache__")) {
+                        list(top, &path, files);
+                    }
+                } else {
+                    let relative = path
+                        .strip_prefix(top)
+                        .expect("path under the tree root")
+                        .to_path_buf();
+                    let bytes = std::fs::read(&path).expect("file readable");
+                    files.push((relative, bytes));
+                }
+            }
+        }
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut product = Vec::new();
+        let product_root = repo.join("examples/fantasydemo/res");
+        list(&product_root, &product_root, &mut product);
+        let mut fixture = Vec::new();
+        let fixture_root = repo.join("docs/review/fixtures/fantasydemo_def/res");
+        list(&fixture_root, &fixture_root, &mut fixture);
+        let key = |item: &(PathBuf, Vec<u8>)| item.0.to_string_lossy().into_owned();
+        product.sort_by_key(|item| key(item));
+        fixture.sort_by_key(|item| key(item));
+        assert_eq!(
+            product.iter().map(key).collect::<Vec<_>>(),
+            fixture.iter().map(key).collect::<Vec<_>>(),
+            "the trees carry the same file set"
+        );
+        for ((path, bytes), (mirror_path, mirror_bytes)) in product.iter().zip(fixture.iter()) {
+            assert_eq!(path, mirror_path, "pairs stay aligned");
+            assert_eq!(bytes, mirror_bytes, "{path:?} is byte-identical");
+        }
     }
 
     /// `Proxy` stands on `Base` (`Py_Header( Proxy, Base )`,
