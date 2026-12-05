@@ -3047,7 +3047,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 优化依赖缓存、并行转换和编辑器加载。比较冷构建、增量构建与大地图编辑时间，校验可复现产物。
 
 - [ ] **OPT-13-01-01 记录冷构建、增量与编辑器加载**。**验收** 形成固定资产基线。（双交付登记待主席择一：1fd4739 asset-pipeline/tests/build_baselines.rs（冷/增量/编辑器加载基线，fresh-session 发现首录）vs 80c9b88 asset-pipeline/tests/build_pipeline_baseline.rs（管线腿基线）——异缝两档，择须主席明示；行保持开）
-- [x] **OPT-13-01-02 评估缓存与并发转换**。**验收** 比较冷/热耗时。（commit 663dc8c，证据 docs/review/opt-13-01-02-cache-concurrency.md；2026-12-05 本席活树复测 `cache_concurrency_evaluation` 2 测绿）
+- [x] **OPT-13-01-02 评估缓存与并发转换**。**验收** 比较冷/热耗时。（commit 663dc8c，证据 docs/review/opt-13-01-02-cache-concurrency.md；2026-12-05 本席活树复测 `cache_concurrency_evaluation` 2 测绿；同日随 workspace 全量跑现 1 红=bucket 路径按首个 `/cache/` 切分撞 TMPDIR `/cache/` 段，修=取最深一处 rsplit，39587cee，双 TMPDIR 复测 2/2 绿）
 - [x] **OPT-13-01-03 优化地图载入**。**验收** 比较编辑等待时间。
   - 证据：面在主干（两面互补并存：4330bd7 `asset-pipeline/tests/map_load_baseline.rs`——真 4×4 空间 settings/一次载入/重开/缓存复用/四线程五账，裁定=留解码图像+按 chunk 并行；827ed8e `chunk/tests/editor_map_load_opt.rs`——编辑器开关空间手势走 `ChunkSpace::load_and_bind`，裸 read+parse vs 段缓存两 resolver 对照）。`the_map_load_baseline_compares` 管线面五账对照；`the_section_cache_cuts_the_editor_map_wait_without_changing_the_map`+`the_editor_map_wait_reruns_to_the_same_ledger` 编辑等待缩短且账本可复跑、地图不变。
   - 验收测试（2026-12-04 本席活树实测）：`cargo test -p asset-pipeline --test map_load_baseline` = **1 passed; 0 failed**（0.05s）；`cargo test -p chunk --test editor_map_load_opt` = **2 passed; 0 failed**（0.11s）。历史勾行 7330a8d 经重写回卷，本次为回补。
