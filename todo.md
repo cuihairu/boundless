@@ -1892,7 +1892,7 @@
 - [ ] **BW-15-05-04 配置 PostgreSQL 真实后端矩阵**。**验收** 各端完成登录、写档和重启读档。（卡点（三端平台）：「各端完成登录、写档和重启读档」需三端 runner+真实 PG 实例（Linux 端 PG 基线已有：OPT-09-01/OPT-26-01）；解锁=三端 runner）
 - [ ] **BW-15-05-05 验证三端客户端连接不同平台服务端**。**验收** 记录每种支持组合。（卡点（三端平台）：客户端×服务端组合矩阵需三端 runner；EL7 活进程互通亦未采集（BW-15-02-05 边界已注）；解锁=三端 runner）
 - [ ] **BW-15-05-06 验证混部替换单角色**。**验收** 记录版本和关服顺序。（卡点（依赖）：混部活进程互通未采集（BW-15-02-05 边界已注，卡 dbapp logOn=BW-14-02-01 余卡点）；本行验收「记录版本和关服顺序」无「三端」字样，Linux 单端混部可先行待互通解锁；解锁=dbapp logOn 落地——门脊已落地 7b586ce，余面=混部活进程采集（mercury 接收接线+场景））
-  - 解锁腿（2026-12-05 注）：dbapp logOn 接收端门脊落地 commit 7b586ce（crates/server-runtime/src/dbapp_logon.rs：解析 addrForProxy+params→参照五门序 digest/非 RUNNING/无 billing/自身过载容限 5s/cellapp 过载，状态字节+文本逐字钉死，sendFailure 载荷经 db_login::handle_db_reply 往返；dbapp 族 45 测绿）。
+  - 解锁腿（2026-12-05 注）：dbapp logOn 接收端门脊落地 commit 7b586ce（crates/server-runtime/src/dbapp_logon.rs：解析 addrForProxy+params→参照五门序 digest/非 RUNNING/无 billing/自身过载容限 5s/cellapp 过载，状态字节+文本逐字钉死，sendFailure 载荷经 db_login::handle_db_reply 往返；dbapp 族 45 测绿）；接收接线落地 commit bd2afa4（crates/server-runtime/src/dbapp_interface.rs：DBAppInterface 27 元素声明序表+样式/长度参数按宏展开钉死，logOn 接收→门脊→sendFailure 离通道回复、cellAppOverloadStatus→过载旗标，真数据报路径三种结局各有活测；离通道 dispatch sink 抽 interface_dispatch 共享）。
 
 #### BW-15-06 平台图形和宿主依赖
 
@@ -3570,7 +3570,7 @@ PR 跑短 smoke，定时或手动任务跑容量、稳定性和故障场景。�
 - [ ] **BW-15-05-04 配置 PostgreSQL 真实后端矩阵**。**验收** 各端完成登录、写档和重启读档。（卡点（三端平台）：「各端完成登录、写档和重启读档」需三端 runner+真实 PG 实例（Linux 端 PG 基线已有：OPT-09-01/OPT-26-01）；解锁=三端 runner）
 - [ ] **BW-15-05-05 验证三端客户端连接不同平台服务端**。**验收** 记录每种支持组合。（卡点（三端平台）：客户端×服务端组合矩阵需三端 runner；EL7 活进程互通亦未采集（BW-15-02-05 边界已注）；解锁=三端 runner）
 - [ ] **BW-15-05-06 验证混部替换单角色**。**验收** 记录版本和关服顺序。（卡点（依赖）：混部活进程互通未采集（BW-15-02-05 边界已注，卡 dbapp logOn=BW-14-02-01 余卡点）；本行验收「记录版本和关服顺序」无「三端」字样，Linux 单端混部可先行待互通解锁；解锁=dbapp logOn 落地——门脊已落地 7b586ce，余面=混部活进程采集（mercury 接收接线+场景））
-  - 解锁腿（2026-12-05 注）：dbapp logOn 接收端门脊落地 commit 7b586ce（crates/server-runtime/src/dbapp_logon.rs：解析 addrForProxy+params→参照五门序 digest/非 RUNNING/无 billing/自身过载容限 5s/cellapp 过载，状态字节+文本逐字钉死，sendFailure 载荷经 db_login::handle_db_reply 往返；dbapp 族 45 测绿）。
+  - 解锁腿（2026-12-05 注）：dbapp logOn 接收端门脊落地 commit 7b586ce（crates/server-runtime/src/dbapp_logon.rs：解析 addrForProxy+params→参照五门序 digest/非 RUNNING/无 billing/自身过载容限 5s/cellapp 过载，状态字节+文本逐字钉死，sendFailure 载荷经 db_login::handle_db_reply 往返；dbapp 族 45 测绿）；接收接线落地 commit bd2afa4（crates/server-runtime/src/dbapp_interface.rs：DBAppInterface 27 元素声明序表+样式/长度参数按宏展开钉死，logOn 接收→门脊→sendFailure 离通道回复、cellAppOverloadStatus→过载旗标，真数据报路径三种结局各有活测；离通道 dispatch sink 抽 interface_dispatch 共享）。
 
 #### BW-15-06 平台图形和宿主依赖
 
