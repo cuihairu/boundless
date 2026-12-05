@@ -96,7 +96,7 @@ pub fn write_failure_reply(rejection: &LogOnRejection, stream: &mut BinaryStream
 /// seam answers `SERVER_NOT_READY`.
 pub trait LogOnDelegate {
     /// `LoginHandler::login`.
-    fn login(&mut self, request: &LogOnRequest, src_addr: ServerAddress, reply_id: u32);
+    fn login(&mut self, request: &LogOnRequest, src_addr: ServerAddress, reply_id: i32);
 }
 
 impl DbApp {
@@ -108,11 +108,11 @@ impl DbApp {
     /// gate failed and the caller sends the [`write_failure_reply`] payload
     /// back on the mercury reply; `None` means the request was delegated.
     /// `now` is the port's nanosecond stamp clock.
-    pub fn handle_log_on<D: LogOnDelegate>(
+    pub fn handle_log_on<D: LogOnDelegate + ?Sized>(
         &mut self,
         request: &LogOnRequest,
         src_addr: ServerAddress,
-        reply_id: u32,
+        reply_id: i32,
         billing: Option<&mut D>,
         now: u64,
     ) -> Option<LogOnRejection> {
@@ -275,7 +275,7 @@ mod tests {
 
     /// The delegate that records what the gates handed over.
     struct Recorder {
-        calls: Vec<(String, ServerAddress, u32)>,
+        calls: Vec<(String, ServerAddress, i32)>,
     }
 
     impl Recorder {
@@ -285,7 +285,7 @@ mod tests {
     }
 
     impl LogOnDelegate for Recorder {
-        fn login(&mut self, request: &LogOnRequest, src_addr: ServerAddress, reply_id: u32) {
+        fn login(&mut self, request: &LogOnRequest, src_addr: ServerAddress, reply_id: i32) {
             self.calls
                 .push((request.params.username().to_owned(), src_addr, reply_id));
         }

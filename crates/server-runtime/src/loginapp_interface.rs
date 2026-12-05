@@ -38,17 +38,13 @@ use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use foundation::stream::BinaryStream;
-use mercury::bundle_dispatch::dispatch_messages;
 use mercury::endpoint::Address;
 use mercury::event_dispatcher::EventDispatcher;
 use mercury::interface_element::{FIXED_LENGTH_MESSAGE, InterfaceElement, VARIABLE_LENGTH_MESSAGE};
 use mercury::interface_minder::InterfaceMinder;
 use mercury::interface_table::InterfaceTable;
 use mercury::interfaces::InputMessageHandler;
-use mercury::misc::Reason;
 use mercury::network_interface::{InterfaceType, NetworkInterface};
-use mercury::packet::{HEADER_SIZE, Packet, flags};
-use mercury::packet_receiver::PacketSink;
 use mercury::request_manager::RequestManager;
 use mercury::udp_bundle::{ReliableType, UdpBundle};
 use mercury::unpacked_message_header::UnpackedMessageHeader;
@@ -56,6 +52,7 @@ use platform::socket;
 use resources::bwresource::current_uid;
 
 use crate::config::BwConfig;
+use crate::interface_dispatch::OffChannelDispatch;
 use crate::loginapp_login::{
     ChallengeResponseHandler, DbAppForward, LogOnForward, LoginFaces, LoginFacesConfig,
     LoginRequestHandler,
@@ -259,7 +256,7 @@ pub fn open(
 
     // The off-channel datagrams reach the table through this sink; the
     // interface keeps it until the interface itself dies.
-    interface.set_packet_sink(Some(Rc::new(LoginInterfaceDispatch {
+    interface.set_packet_sink(Some(Rc::new(OffChannelDispatch {
         table: Rc::clone(&table),
     })));
 
@@ -412,39 +409,16 @@ fn owner_name_for(uid: u32) -> String {
     }
 }
 
-/// The off-channel dispatch sink over the served table. The on-channel
-/// path strips its footers channel-side and hands the walk the
-/// first-request offset it stashed (`udp_channel.rs:1104-1112`,
-/// `3392-3408`); an off-channel datagram arrives with every footer still
-/// on, so this sink strips the flags word and -- when the bundle carried
-/// a request -- the first-request footer itself, with the same bounds
-/// check the channel side applies.
-struct LoginInterfaceDispatch {
-    table: Rc<InterfaceTable>,
-}
-
-impl PacketSink for LoginInterfaceDispatch {
-    fn process_packet(&self, addr: &Address, packet: &mut Packet) -> Reason {
-        let first_request = if packet.has_flags(flags::HAS_REQUESTS) {
-            match packet.strip_footer_u16() {
-                // The footer value counts from the flags word; the walk
-                // translates it against the body slice itself.
-                Some(offset) if offset as usize <= packet.msg_end_offset() => Some(offset as usize),
-                _ => return Reason::CorruptedPacket,
-            }
-        } else {
-            None
-        };
-        let body = &mut packet.data_mut()[HEADER_SIZE..];
-        dispatch_messages(&self.table, addr, body, first_request)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     use mercury::interface_element::REPLY_MESSAGE_IDENTIFIER;
+    use mercury::misc::Reason;
+    use mercury::packet::{HEADER_SIZE, Packet, flags};
+    use mercury::packet_receiver::PacketSink;
+
+    use crate::interface_dispatch::OffChannelDispatch as LoginInterfaceDispatch;
 
     const LOOPBACK: u32 = 0x0100_007f;
 
