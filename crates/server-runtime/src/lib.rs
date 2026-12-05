@@ -38,6 +38,7 @@ pub mod custom_billing;
 pub mod data_download;
 pub mod db_login;
 pub mod dbapp;
+pub mod dbapp_logon;
 pub mod dbappmgr;
 pub mod dead_cell_app;
 pub mod destroy_real;

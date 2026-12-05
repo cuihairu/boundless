@@ -8,24 +8,43 @@
 //! `dbapp.cpp:427-440`). A `<db><type>` no engine factory answers to fails
 //! the init with "Failed to create database of type: %s". This module
 //! carries that startup surface; the entity operations land with the
-//! BW-09-01 lane.
+//! BW-09-01 lane. The `logOn` receive gates live in
+//! [`crate::dbapp_logon`].
 
 use db::DbError;
 use db::EntityStorage;
 use db::config::{DatabaseConfig, StorageBackend};
 use db::engine::{DatabaseEngineData, create_instance};
+use entitydef::digest::Md5;
 use entitydef::entity_map::EntityDescriptionMap;
 
-/// The DBApp process state: the storage configuration it started with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+use crate::dbapp_logon::{DbAppStatus, LoadTracking};
+
+/// The DBApp process state: the storage configuration it started with, the
+/// lifecycle status, the definition digest and the load tracking the
+/// `logOn` gates read.
+#[derive(Debug, Clone, PartialEq)]
 pub struct DbApp {
     config: DatabaseConfig,
+    /// `status_` (`dbapp.cpp:140`, the default `DBStatus`).
+    status: DbAppStatus,
+    /// `getEntityDefs().getDigest()`, the raw 16 bytes; zeroed until defs
+    /// are registered. The reference always has its defs loaded before it
+    /// can answer a logOn.
+    defs_digest: [u8; 16],
+    /// `curLoad_` / `overloadStartTime_` / `hasOverloadedCellApps_`.
+    load: LoadTracking,
 }
 
 impl DbApp {
     /// `DBApp::init` — starts the app on the given storage configuration.
     pub fn init(config: DatabaseConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            status: DbAppStatus::Starting,
+            defs_digest: [0; 16],
+            load: LoadTracking::new(),
+        }
     }
 
     /// The XML bootstrap path: builds the config from the raw `<db><type>`
@@ -42,6 +61,38 @@ impl DbApp {
     /// The engine selected at startup.
     pub fn backend(&self) -> StorageBackend {
         self.config.backend
+    }
+
+    /// `status_`: `STARTING` until the lifecycle moves it on.
+    pub fn status(&self) -> DbAppStatus {
+        self.status
+    }
+
+    /// The lifecycle transition the registration faces drive.
+    pub fn set_status(&mut self, status: DbAppStatus) {
+        self.status = status
+    }
+
+    /// `getEntityDefs().getDigest()` (`dbapp.cpp:2032`): the raw 16-byte
+    /// digest of the definition set, recomputed the way `EntityDefs`
+    /// accumulates it over its client-visible types
+    /// (`EntityDescriptionMap::add_to_md5`). Stored raw because the logOn
+    /// gate compares 16 wire bytes (`MD5::Digest::operator==`).
+    pub fn register_defs(&mut self, defs: &EntityDescriptionMap) {
+        let mut md5 = Md5::new();
+        defs.add_to_md5(&mut md5);
+        self.defs_digest = Md5::unquote(&md5.quote()).unwrap_or_default();
+    }
+
+    /// The registered definition digest.
+    pub fn defs_digest(&self) -> &[u8; 16] {
+        &self.defs_digest
+    }
+
+    /// `curLoad_`, `overloadStartTime_`, `hasOverloadedCellApps_` and the
+    /// LoginConditionsConfig thresholds.
+    pub fn load_tracking(&mut self) -> &mut LoadTracking {
+        &mut self.load
     }
 
     /// The `Database engine = %s` startup report
