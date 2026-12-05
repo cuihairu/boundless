@@ -23,7 +23,7 @@
 
 | 单元 | 错误 | 根因（精确到模块臂） | 归属行 |
 |---|---|---|---|
-| `mercury` lib（19 错）/ lib test（34 错） | `platform::interface`/`platform::socket` 在 windows 靶缺席（`crates/platform/src/lib.rs` 门 `cfg(unix)`）；`crate::event_dispatcher`/`udp_channel`/`network_interface` 被 `crates/mercury/src/lib.rs` 整体门 `cfg(target_os = "linux")`（连 darwin 也排除） | 深水区平台移植：platform 的 socket/interface Windows 臂 + mercury Linux 门的 darwin/windows 臂（`WSAPoll`/`kqueue` 事件面） | BW-15-05-01/BW-15-02/BW-15-03 的既登记「剩余」 |
+| `mercury` lib（19 错）/ lib test（34 错）——**2026-12-05 下午二收窄至 10 错（全是 3 个 import 根的级联）**：`std::os::fd`、`platform::interface`、`platform::socket` 在 endpoint.rs 缺 windows 面（RawFd/接口名索引/socket 层），E0277/E0308 的 str 尺寸错全是这三根的下游噪声；test 34 错中 darwin 同族已被同批门掉 | `platform::interface`/`platform::socket` 在 windows 靶缺席（`crates/platform/src/lib.rs` 门 `cfg(unix)`）；darwin 同族的 `event_dispatcher`/`udp_channel`/`network_interface` 消费模块已随接口门掉（见 darwin 面收窄节） | 深水区平台移植：platform 的 socket/interface Windows 臂（`endpoint.rs` 的 `std::os::fd` 随之换 `AsRawSocket`）+ `WSAPoll` 事件面 | BW-15-05-01/BW-15-02/BW-15-03 的既登记「剩余」 |
 | `platform` 3 个测试夹具（`process_exit_baseline`/`mmap_library_baseline`/`io_timer_baseline`） | 各 1 错：import `platform::process`/`file`+`mmap`/`wakeup`——全为 `cfg(unix)` 模块 | 夹具是 BW-15-01-03/05+OPT-15-01-01 的三端验收面，头部明书「同码编译三端」；Windows 后端（`CreateProcess`/`CreateFileMapping`/`WSAPoll`）按行注记随 BW-15-03/BW-15-05 落地——**不门控夹具**，编译红正是该缺口的真实面 | BW-15-01-03/BW-15-01-05/OPT-15-01-01 |
 
 ## 勘误（stale 卡点，KB#27 族）
