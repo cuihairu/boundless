@@ -405,8 +405,13 @@ impl Endpoint {
         }
     }
 
-    /// `enableErrorQueue`: `IP_RECVERR` on `SOL_IP`.
+    /// `enableErrorQueue`: `IP_RECVERR` on `SOL_IP`. Linux only: the
+    /// error queue is an IP-layer facility the BSDs do not implement, so
+    /// elsewhere this is a no-op and refused packets surface through
+    /// `SO_ERROR` instead (the same split `readErrorQueue` makes).
+    #[allow(unused_variables)]
     pub fn enable_error_queue(&self, should_enable: bool) {
+        #[cfg(target_os = "linux")]
         socket::set_bool_option(
             self.socket_,
             socket::SOL_IP,

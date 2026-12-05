@@ -20,11 +20,11 @@ use crate::channel_map::ChannelMap;
 use crate::condemned_channels::CondemnedChannels;
 use crate::endpoint::{Address, Endpoint, INADDR_ANY, NO_SOCKET, NONE};
 use crate::event_dispatcher::EventDispatcher;
-use crate::misc::{CHANNEL_ID_NULL, Reason, SeqNumAllocator};
+use crate::misc::{CHANNEL_ID_NULL, Reason, SeqNumAllocator, strerror};
 use crate::packet::Packet;
 use crate::packet::flags;
 use crate::packet_filter::PacketFilter;
-use crate::packet_receiver::{ErrorReporter, PacketReceiver, PacketSink, strerror};
+use crate::packet_receiver::{ErrorReporter, PacketReceiver, PacketSink};
 use crate::packet_sender::{
     PacketLossParameters, RandStream, Reschedule, SendingStats, UDP_OVERHEAD, reschedule_decision,
     schedule_rescheduled_packet,

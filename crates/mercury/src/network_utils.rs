@@ -33,7 +33,7 @@ fn get_max_buffer_size_at(path: &str, default: i32) -> i32 {
             eprintln!(
                 "Unable to read buffer size from: {}, error:{}",
                 path,
-                crate::packet_receiver::strerror(err.raw_os_error().unwrap_or(0))
+                crate::misc::strerror(err.raw_os_error().unwrap_or(0))
             );
             return default;
         }

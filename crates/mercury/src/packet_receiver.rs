@@ -16,7 +16,7 @@ use std::rc::{Rc, Weak};
 use platform::socket;
 
 use crate::endpoint::Address;
-use crate::misc::Reason;
+use crate::misc::{Reason, strerror};
 use crate::network_interface::NetworkInterface;
 use crate::packet::Packet;
 use crate::poller::InputNotificationHandler;
@@ -59,11 +59,6 @@ pub type NoSuchPortCallback = dyn Fn(&Address);
 /// The errno of the last failed OS call on this thread.
 fn last_errno() -> i32 {
     std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
-}
-
-/// `strerror`.
-pub(crate) fn strerror(errno: i32) -> String {
-    std::io::Error::from_raw_os_error(errno).to_string()
 }
 
 /// `PacketReceiver` (packet_receiver.cpp:58): the per-socket read loop.

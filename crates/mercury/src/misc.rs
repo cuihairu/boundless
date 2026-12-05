@@ -157,6 +157,13 @@ impl SeqNumAllocator {
     }
 }
 
+/// `strerror`: the system text for an errno. Lives here rather than in
+/// `packet_receiver` because cross-platform callers that only read
+/// proc files (`network_utils`) need it without the receiver backend.
+pub(crate) fn strerror(errno: i32) -> String {
+    std::io::Error::from_raw_os_error(errno).to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

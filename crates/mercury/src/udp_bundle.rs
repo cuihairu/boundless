@@ -31,7 +31,12 @@ use crate::message_framing::{NEXT_REQUEST_OFFSET_SIZE, REPLY_ID_SIZE, SPECIAL_LE
 use crate::misc::{SEQ_NULL, SeqNum, SeqNumAllocator};
 use crate::packet::{HEADER_SIZE, Packet, flags};
 use crate::reply_order::ReplyOrder;
+
+// The channel-aware send path and the reply-order handoff need the
+// channel and request backends, which exist where the interface does.
+#[cfg(target_os = "linux")]
 use crate::request_manager::RequestManager;
+#[cfg(target_os = "linux")]
 use crate::udp_channel::{ChannelPtr, UdpChannel};
 
 /// `DEFAULT_REQUEST_TIMEOUT` (`bundle.hpp`): requests on a channel never
@@ -491,6 +496,7 @@ impl UdpBundle {
     /// packet goes out. The piggyback write (udp_bundle.cpp:474-521) and
     /// the external channel's reliable-order extraction ride with their
     /// paths (BW-02-05).
+    #[cfg(target_os = "linux")]
     pub fn prepare_packets(
         &mut self,
         seq_num_allocator: &mut SeqNumAllocator,
@@ -645,6 +651,7 @@ impl UdpBundle {
     /// and writes it into the frame. Called after
     /// [`finalise`](Self::finalise), the way `NetworkInterface::send`
     /// does it.
+    #[cfg(target_os = "linux")]
     pub fn add_reply_orders_to(
         &mut self,
         request_manager: &RequestManager,
@@ -748,6 +755,7 @@ mod tests {
     use crate::misc::{REPLY_ID_MAX, REPLY_ID_NONE, Reason, ReplyID};
     use crate::nub_exception::NubException;
     use crate::packet::{PACKET_MAX_SIZE, RESERVED_FOOTER_SIZE};
+    #[cfg(target_os = "linux")]
     use crate::request_manager::RequestManager;
     use crate::unpacked_message_header::UnpackedMessageHeader;
     use foundation::stream::BinaryStream;

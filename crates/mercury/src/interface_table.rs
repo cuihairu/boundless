@@ -15,6 +15,9 @@ use std::rc::Rc;
 
 use foundation::time_queue::{TimerHandle, TimerHandler};
 
+// The statistics timer registers on the dispatcher, which has a
+// backend only where the interface does.
+#[cfg(target_os = "linux")]
 use crate::event_dispatcher::EventDispatcher;
 use crate::interface_element::InterfaceElement;
 use crate::interface_element::InterfaceElementWithStats;
@@ -57,6 +60,7 @@ impl InterfaceTable {
 
     /// Register the one-second statistics timer on `dispatcher`
     /// (`dispatcher.addTimer( 1000000, this, NULL, "InterfaceStats" )`).
+    #[cfg(target_os = "linux")]
     pub fn attach(self: &Rc<Self>, dispatcher: &EventDispatcher) {
         let handle = dispatcher.add_timer(
             STATS_INTERVAL_MICROS,
@@ -268,6 +272,7 @@ mod tests {
     /// A pinned-clock dispatcher drives the table's timer like the
     /// reference's `addTimer( 1000000, this, ... )`: the averages move
     /// only when a second of stamps has gone by.
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_timer_is_registered_with_the_dispatcher() {
         use std::cell::Cell;
