@@ -658,10 +658,14 @@ fn the_concurrency_faces_store_their_state_and_the_cache_face_reruns() {
     // the direct cache face reruns to the same bucket layout and events
     let (counts_a, stored_a, hash_a) = cache_walk("direct-a");
     let (counts_b, stored_b, hash_b) = cache_walk("direct-b");
+    // The cache root is the DEEPEST "/cache/" in the stored path: the
+    // temp root itself may carry a "/cache/" segment (the fleet's
+    // TMPDIR does), so a first-occurrence split would cut on the
+    // environment and make the two buckets differ on their temp names.
     let bucket = |stored: &str| -> String {
         stored
-            .split("/cache/")
-            .nth(1)
+            .rsplit("/cache/")
+            .next()
             .expect("the bucket path under the cache root")
             .to_string()
     };
