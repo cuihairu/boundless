@@ -150,7 +150,10 @@ unsafe impl Sync for PyModuleDef {}
 /// relocation — that write then segfaults on import. The `.data` section is
 /// outside the RELRO segment, so this keeps the def writable while the
 /// pointers it carries still get their load-time relocations applied.
-#[unsafe(link_section = ".data")]
+// The section spellings differ per ABI: ELF and COFF both name the
+// writable data section `.data`; Mach-O needs the segment/section pair.
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__data"))]
+#[cfg_attr(not(target_os = "macos"), unsafe(link_section = ".data"))]
 static MODULE_DEF: PyModuleDef = PyModuleDef {
     m_base: HEAD_INIT,
     m_name: MODULE_NAME.as_ptr(),
@@ -484,6 +487,14 @@ unsafe extern "C" fn method_set_json_dump_count(
     }
 }
 
+/// `BW_W_OK` (bw_profile.cpp:19/23): the POSIX `W_OK` bit, spelled as a
+/// literal 2 on the reference's own Windows arm (`_access` mode bit);
+/// libc's windows bindings carry `_access` but not the constant.
+#[cfg(unix)]
+const BW_W_OK: std::os::raw::c_int = libc::W_OK;
+#[cfg(windows)]
+const BW_W_OK: std::os::raw::c_int = 2;
+
 /// `setJsonDumpDir` (`bw_profile.cpp:202-234`): the writability check runs
 /// first; a refusal raises `IOError` with the constructed message.
 ///
@@ -501,7 +512,7 @@ unsafe extern "C" fn method_set_json_dump_dir(
             return std::ptr::null_mut();
         }
         // BW_ACCESS( dir, BW_W_OK ) < 0 (bw_profile.cpp:211).
-        if libc::access(dir, libc::W_OK) < 0 {
+        if libc::access(dir, BW_W_OK) < 0 {
             let dir_text = CStr::from_ptr(dir).to_string_lossy();
             let strerror = strerror_text();
             let err_message = dump_dir_error_message(&dir_text, &strerror);

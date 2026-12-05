@@ -378,6 +378,7 @@ mod tests {
         assert_eq!(fs.read_file_at("missing", 0), None);
     }
 
+    #[cfg(unix)] // the symlink(2) face; the CRT spelling needs privileges
     #[test]
     fn symlinks_follow_stat_semantics() {
         let root = temp_root("link");

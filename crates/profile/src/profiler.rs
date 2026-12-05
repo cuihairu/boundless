@@ -800,11 +800,9 @@ fn local_stamp() -> String {
     let time_t = unsafe { libc::time(std::ptr::null_mut()) };
     // SAFETY: `tm` is a plain C struct; zeroed is its "empty" value.
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    // SAFETY: `localtime_r` fills the given `tm` from the clock value;
-    // it is the thread-safe form of the reference's `localtime`.
-    unsafe {
-        libc::localtime_r(&time_t, &mut tm);
-    }
+    // The local-time helper fills the given `tm` from the clock value;
+    // it is the reentrant form of the reference's `localtime`.
+    local_time(&time_t, &mut tm);
     format!(
         "{:04}{:02}{:02}_{:02}{:02}{:02}",
         1900 + tm.tm_year,
@@ -814,6 +812,19 @@ fn local_stamp() -> String {
         tm.tm_min,
         tm.tm_sec
     )
+}
+
+/// The reference reads the wall clock with plain `localtime`
+/// (`profiler.cpp:1305-1315`); the `_r`/`_s` spellings are the reentrant
+/// forms of the same local-time read on each platform's CRT.
+#[cfg(unix)]
+fn local_time(now: &libc::time_t, tm: &mut libc::tm) {
+    unsafe { libc::localtime_r(now, tm) };
+}
+
+#[cfg(windows)]
+fn local_time(now: &libc::time_t, tm: &mut libc::tm) {
+    unsafe { libc::localtime_s(tm, now) };
 }
 
 impl Default for Profiler {

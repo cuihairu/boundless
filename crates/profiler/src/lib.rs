@@ -1240,7 +1240,7 @@ fn stop_json_dump(s: &mut Inner) {
 fn create_new_json_dump_file(s: &mut Inner) -> Option<std::fs::File> {
     let now = unsafe { libc::time(std::ptr::null_mut()) };
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    unsafe { libc::localtime_r(&now, &mut tm) };
+    local_time(&now, &mut tm);
     let basename = std::env::current_exe()
         .ok()
         .and_then(|path| path.file_name().map(|n| n.to_string_lossy().into_owned()))
@@ -1255,6 +1255,19 @@ fn create_new_json_dump_file(s: &mut Inner) -> Option<std::fs::File> {
         }
         Err(_) => None,
     }
+}
+
+/// The reference reads the wall clock with plain `localtime`
+/// (`profiler.cpp:1299`); the `_r`/`_s` spellings are the reentrant forms
+/// of the same local-time read on each platform's CRT.
+#[cfg(unix)]
+fn local_time(now: &libc::time_t, tm: &mut libc::tm) {
+    unsafe { libc::localtime_r(now, tm) };
+}
+
+#[cfg(windows)]
+fn local_time(now: &libc::time_t, tm: &mut libc::tm) {
+    unsafe { libc::localtime_s(tm, now) };
 }
 
 /// `Profiler::writeJsonEntries` (`profiler.cpp:1370-1473`): one frame's

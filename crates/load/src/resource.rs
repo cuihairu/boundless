@@ -64,7 +64,7 @@ impl ResourceSample {
                 "unparsable /proc/self/status",
             )
         })?;
-        let ticks_per_sec = unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as f64;
+        let ticks_per_sec = ticks_per_second();
         let since_epoch = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
@@ -99,6 +99,22 @@ pub fn parse_status_rss_kib(status: &str) -> Option<u64> {
         }
     }
     None
+}
+
+/// The clock tick rate `/proc/self/stat` tick counts are scaled by. The
+/// POSIX `sysconf(_SC_CLK_TCK)` query has no Windows `libc` spelling, so
+/// the non-unix arm carries the POSIX default (`CLK_TCK == 100`), which
+/// only the injectable parse face can reach there — `take` fails on a
+/// host with no procfs before any ticks are read.
+#[cfg(unix)]
+fn ticks_per_second() -> f64 {
+    // SAFETY: `_SC_CLK_TCK` is a constant query; sysconf cannot fail.
+    (unsafe { libc::sysconf(libc::_SC_CLK_TCK) }).max(1) as f64
+}
+
+#[cfg(not(unix))]
+fn ticks_per_second() -> f64 {
+    100.0
 }
 
 /// The periodic sampler a run drives: `sample()` once per period, and
@@ -278,7 +294,7 @@ mod tests {
         let stat = "123 (load) R 1 2 3 4 5 6 7 8 9 10 40 60";
         let status = "VmRSS:\t 2048 kB\n";
         let sample = ResourceSample::from_parts(stat, status).expect("valid");
-        let ticks_per_sec = unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as f64;
+        let ticks_per_sec = ticks_per_second();
         assert_eq!(sample.user_cpu_secs, 40.0 / ticks_per_sec);
         assert_eq!(sample.system_cpu_secs, 60.0 / ticks_per_sec);
         assert_eq!(sample.rss_kib, 2048);

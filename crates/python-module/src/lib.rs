@@ -174,7 +174,10 @@ unsafe impl Sync for PyModuleDef {}
 /// `.data` section is outside the RELRO segment, so this keeps the def
 /// writable while the string/method pointers it carries still get their
 /// load-time relocations applied.
-#[unsafe(link_section = ".data")]
+// The section spellings differ per ABI: ELF and COFF both name the
+// writable data section `.data`; Mach-O needs the segment/section pair.
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__data"))]
+#[cfg_attr(not(target_os = "macos"), unsafe(link_section = ".data"))]
 static MODULE_DEF: PyModuleDef = PyModuleDef {
     m_base: HEAD_INIT,
     m_name: MODULE_NAME.as_ptr(),

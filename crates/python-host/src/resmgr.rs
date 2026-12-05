@@ -516,8 +516,10 @@ fn string_object(text: &str) -> *mut capi::PyObject {
 
 /// A fresh `int` object.
 fn int_object(value: i64) -> *mut capi::PyObject {
-    // SAFETY: as above.
-    unsafe { capi::PyLong_FromLong(value) }
+    // SAFETY: as above. `PyLong_FromLong` takes the platform `long`
+    // (32-bit on Windows); the cast is the same narrowing the reference's
+    // C++ `long` variables perform there, and a no-op where it is 64-bit.
+    unsafe { capi::PyLong_FromLong(value as std::os::raw::c_long) }
 }
 
 /// A fresh `float` object.
@@ -1164,7 +1166,9 @@ unsafe fn coerce_plain_int64(value: *mut capi::PyObject) -> Option<i64> {
         let value = unsafe { capi::PyLong_AsLong(value) };
         let overflow = unsafe { capi::PyErr_Occurred() }.is_null();
         if overflow {
-            return Some(value);
+            // `PyLong_AsLong` yields the platform `long`; the widen into
+            // the caller's `i64` is exact on every ABI.
+            return Some(value as i64);
         }
         // SAFETY: the conversion raised an overflow.
         unsafe { capi::clear_error() };
@@ -2114,7 +2118,8 @@ unsafe fn apply_write(target: &mut DataSection, value: *mut capi::PyObject, kind
         WriteKind::Int64 => {
             // SAFETY: the wall above guaranteed an int.
             let number = unsafe { capi::PyLong_AsLong(value) };
-            target.set_int64(number);
+            // Exact widen from the platform `long` on every ABI.
+            target.set_int64(number as i64);
         }
         WriteKind::Float => {
             // SAFETY: the wall above guaranteed a float or int.

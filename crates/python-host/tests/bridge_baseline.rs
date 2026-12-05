@@ -173,7 +173,7 @@ fn conversion_leg(record: &mut Record) {
     for i in 0..CONVERT_ROUNDS as i64 {
         // int: PyLong_FromLong → PyLong_AsLongLong.
         let started = Instant::now();
-        let number = unsafe { capi::PyLong_FromLong(i) };
+        let number = unsafe { capi::PyLong_FromLong(i as std::os::raw::c_long) };
         assert!(!number.is_null(), "PyLong_FromLong failed");
         let read = unsafe { capi::PyLong_AsLongLong(number) };
         unsafe { capi::Py_DecRef(number) };

@@ -1991,7 +1991,7 @@ mod tests {
             if parsed == 0 {
                 return std::ptr::null_mut();
             }
-            unsafe { capi::PyLong_FromLong(amount as i64 * 2) }
+            unsafe { capi::PyLong_FromLong(amount as std::os::raw::c_long * 2) }
         }
     }
 
