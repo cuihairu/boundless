@@ -39,3 +39,9 @@
 `aarch64-apple-darwin` check 终态（同法 keep-going）：**全 workspace 除 `mercury` lib（9 错：`event_dispatcher`/`network_interface`/`udp_channel`/`packet_receiver` 的 linux 门 + `socket` 模块缺 `IP_RECVERR` darwin 臂）外全绿——含 platform 三夹具（unix 模块在 darwin 在门内）、python-host/python-module（修 #7 后）。**
 
 修复 #7：`MODULE_DEF` 的 `link_section` 按 ABI 分臂——ELF/COFF 用 `.data`（windows-gnu 已验证 COFF 接受），Mach-O 用 `__DATA,__data`（`crates/python-module/src/lib.rs` + `crates/python-host/src/bw_profile.rs`，RELRO 可写段语义两 ABI 各自保持）。首轮 darwin run 的 `libsqlite3-sys`/`alloca` build-script 失败在复跑未复现（build script 缓存命中）；若在三端 runner 上复现，属三方 dep 需真机 SDK，记待窗口。
+
+## darwin 面收窄（2026-12-05 下午二）
+
+`mercury` lib 的 darwin 9 错已落（见随码 commit）：只被 `network_interface`（门内）消费的 `fragmented_bundle`/`packet_sender`/`rate_limiter`/`request_manager` 四模块随接口门 `cfg(target_os = "linux")`；跨平台模块按 `tcp_channel` 的自门惯例补内门——`interface_table::attach`（统计定时器注册在 dispatcher 上）、`udp_bundle::prepare_packets`/`add_reply_orders_to`（通道感知发送半）、`enable_error_queue` darwin 臂=文档化 no-op（BSD 无 `IP_RECVERR` 队列，拒绝经 `SO_ERROR` 浮出，与 `readErrorQueue` 同一劈分）；`strerror` 从门内 `packet_receiver` 迁到 `misc`（本就纯 `std::io::Error` 实现）供门外的 `network_utils` 用。Linux 侧零行为变化（门内代码原样在门内），mercury 378 lib 测+全集成腿绿、server-runtime 全套件绿、workspace check 绿。
+
+**收窄后 darwin 终态**：`cargo check -p mercury --target aarch64-apple-darwin`（lib）绿；`--all-targets` 与 `server-runtime` 的 darwin check 被三方 **C 工具链天花板**挡住——本机无 darwin CC（无 osxcross），`libsqlite3-sys`（bundled sqlite，479f31a 起随 db 默认 feature 进图）与 `alloca`（criterion dev-dep）的 build script 无法交叉编译；af0182b 时代的「server-runtime darwin --all-targets 绿」证据先于 479f31a 的 bundled-sqlite 默认化与 server-runtime 的 mercury 硬依赖，已不描述现势。解挡=三端 runner（真机 CC/SDK）到位后补 server-runtime darwin 臂审计；记录为待窗口。
